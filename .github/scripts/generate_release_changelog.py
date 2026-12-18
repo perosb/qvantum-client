@@ -636,7 +636,15 @@ def main(argv: list[str] | None = None) -> int:
     else:
         previous = previous_stable_release(repo, tag, before_iso=published_at)
         previous_tag = previous["tagName"] if previous else tag
-        since_iso = previous.get("publishedAt") if previous else None
+        since_iso = None
+        if previous:
+            # Anchor the window to the previous tag's commit, not its release
+            # publication time: a delayed approval would leave a silent gap of
+            # PRs excluded from both releases.
+            try:
+                since_iso = tag_commit_date(repo, previous_tag)
+            except (OSError, subprocess.CalledProcessError):
+                since_iso = previous.get("publishedAt")
     try:
         until_iso = tag_commit_date(repo, tag)
     except (OSError, subprocess.CalledProcessError):
