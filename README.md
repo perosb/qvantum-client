@@ -1,5 +1,10 @@
 # qvantum-client
 
+[![PyPI](https://img.shields.io/pypi/v/qvantum-client.svg)](https://pypi.org/project/qvantum-client/)
+[![Python versions](https://img.shields.io/pypi/pyversions/qvantum-client.svg)](https://pypi.org/project/qvantum-client/)
+[![Downloads](https://img.shields.io/pypi/dm/qvantum-client.svg)](https://pypi.org/project/qvantum-client/)
+[![License](https://img.shields.io/pypi/l/qvantum-client.svg)](LICENSE)
+
 Async Python client for Qvantum heat pumps, with two transports:
 
 - **cloud** — the Qvantum HTTP API (Firebase auth + REST), `qvantum_client.cloud`
