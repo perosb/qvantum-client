@@ -281,8 +281,15 @@ def category_for(pull_request: PullRequest) -> str | None:
         return BUG_FIXES
     if "enhancement" in labels:
         return NEW_FEATURES
+    if "chore" in labels:
+        return None
     match = _TITLE_PREFIX_RE.match(pull_request.title)
     prefix = match.group(1).lower() if match else ""
+    scope = match.group(2) if match and match.group(2) else ""
+    if scope:
+        scopes = [part.strip().lower() for part in scope.strip("()").split(",") if part.strip()]
+        if scopes and all(part == "ci" for part in scopes):
+            return None
     return _TITLE_PREFIX_CATEGORY.get(prefix)
 
 
