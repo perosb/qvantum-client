@@ -36,25 +36,34 @@ The caller owns the `aiohttp.ClientSession` and passes it in; the client never
 creates or closes a session it did not own.
 
 ```python
+import asyncio
+
 import aiohttp
 from qvantum_client.cloud import QvantumCloudClient
 
-async with aiohttp.ClientSession() as session:
-    client = QvantumCloudClient(
-        username="user@example.com",
-        password="secret",
-        user_agent="my-app/1.0",
-        session=session,
-    )
-    await client.authenticate()
-    # The cloud values endpoint answers only the names you ask for (the supply
-    # limits and lifetime counters are appended automatically), so pass the
-    # canonical metrics you need — an empty list fetches just those aliases.
-    metrics = await client.get_metrics(
-        device_id, ["bt1", "bt2", "bt30", "powertotal", "hp_status"]
-    )
-    settings = await client.get_settings(device_id)
-    await client.close()
+
+async def main() -> None:
+    device_id = "your-device-id"
+    async with aiohttp.ClientSession() as session:
+        client = QvantumCloudClient(
+            username="user@example.com",
+            password="secret",
+            user_agent="my-app/1.0",
+            session=session,
+        )
+        await client.authenticate()
+        # The cloud values endpoint answers only the names you ask for (the supply
+        # limits and lifetime counters are appended automatically), so pass the
+        # canonical metrics you need — an empty list fetches just those aliases.
+        metrics = await client.get_metrics(
+            device_id, ["bt1", "bt2", "bt30", "powertotal", "hp_status"]
+        )
+        settings = await client.get_settings(device_id)
+        await client.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 ```
 
 `get_metrics` returns `{"metrics": {name: value, ...}}`; `get_settings` returns
