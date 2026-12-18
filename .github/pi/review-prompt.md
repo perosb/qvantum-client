@@ -35,7 +35,7 @@ argument array (never a shell).
 - `repo_ls` — list a directory (names, depth-limited). Use it when the question
   is *which files exist*, which a grep cannot answer when the names do not
   contain the word you would guess.
-- `repo_tags` — `lib-v*` release tags, newest first, with dates.
+- `repo_tags` — `v*` release tags (plus the historical `lib-v0.1.2`), newest first, with dates.
 - `repo_at_ref` — read a file at another revision: a tag, a branch, a commit, or
   the alias `base` / `head` for the commits under review.
 
@@ -79,7 +79,7 @@ watch for:
   `__version__` in `src/qvantum_client/__init__.py` (`pyproject.toml` reads it
   through `dynamic`). A breaking API change or new capability belongs with a
   minor bump, a pure fix/docs/metadata change with a patch bump. The publish
-  workflow refuses a `lib-v*` tag that does not equal `__version__`; a version
+  workflow refuses a `v*` tag that does not equal `__version__`; a version
   already on PyPI is spent and must never be re-uploaded with different content.
   Never publish from a commit not reachable from `main`.
 - **Packaging/metadata mistakes.** Extras `cloud` (`aiohttp>=3.9`) and `modbus`
@@ -88,10 +88,10 @@ watch for:
   bytecode; `requires-python >=3.13` is proven by the 3.13/3.14 CI matrix.
 - **Release notes and docs that did not follow the code.** The README and
   `AGENTS.md` own the version-bump procedure, 0.x SemVer rule and release
-  steps; a sentence that is now wrong is a defect, not a nit. GitHub Releases
-  are created from commit/PR subjects (`--generate-notes`), so a PR subject or
-  `## Summary` that the diff contradicts ships wrong release notes / changelog
-  text.
+  steps; a sentence that is now wrong is a defect, not a nit.
+  `docs/releases/<tag>.md` and the GitHub Release body are generated from the
+  merged PRs' titles/labels/`## Summary`, so a PR title or summary that the
+  diff contradicts ships wrong release notes.
 - **Secrets or long-lived tokens.** Publishing uses PyPI trusted publishing
   (OIDC `id-token` in the `pypi` environment) — no token belongs in the repo,
   workflow secrets beyond GitHub's own, or logs.

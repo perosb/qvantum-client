@@ -1,18 +1,18 @@
 name: Publish qvantum-client
 
-# Publishes the library to PyPI when a `lib-v*` tag is pushed. A `lib-v*` tag
-# is not a GitHub release, so no integration release is involved.
+# Publishes the library to PyPI when a `v*` tag is pushed. The hair
+# release job then writes docs/releases/<tag>.md and creates the GitHub Release.
 #
 # One-time setup on PyPI: this project's trusted publisher must name this
 # repository, the workflow file `publish-lib.yml` and the environment `pypi`.
 
 on:
   push:
-    tags: ["lib-v*"]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing lib-v* tag to publish"
+        description: "Existing v* tag to publish"
         required: true
         type: string
 
@@ -56,8 +56,8 @@ jobs:
           python - <<'PY'
           import os, pathlib, re
           ref = os.environ["REF_NAME"]
-          match = re.fullmatch(r"lib-v(.+)", ref)
-          assert match, f"{ref!r} is not a lib-v* tag"
+          match = re.fullmatch(r"v(.+)", ref)
+          assert match, f"{ref!r} is not a v* tag"
           source = pathlib.Path("src/qvantum_client/__init__.py").read_text()
           version = re.search(r'__version__ = "([^"]+)"', source).group(1)
           assert version == match.group(1), (
@@ -84,14 +84,47 @@ jobs:
           packages-dir: dist
 
   release:
-    # Runs only after the PyPI upload succeeded, so a failed publish leaves no
-    # GitHub release behind. Notes are generated from the commits/PRs since the
-    # previous release — write user-facing conventional commit subjects.
+    # Runs only after the PyPI upload succeeded. Generates docs/releases/<tag>.md
+    # and the GitHub Release body in the same format as the integration repo
+    # (overview, themes/New features/Bug fixes, compare link), commits the notes
+    # to main, then creates the release. Write user-facing PR titles and
+    # ## Summary sections — they are the release-note input.
     needs: publish
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Generate release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          python .github/scripts/generate_release_changelog.py \
+            --repo "$GITHUB_REPOSITORY" \
+            --tag "$TAG" \
+            --polish --themed \
+            --body-out "$RUNNER_TEMP/release-body.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/releases
+          if git diff --cached --quiet; then
+            echo "no release-notes changes to commit"
+          else
+            git commit -m "docs: release notes for $TAG"
+            git push origin main
+          fi
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -103,6 +136,6 @@ jobs:
             exit 0
           fi
           gh release create "$TAG" \
-            --title "qvantum-client ${TAG#lib-v}" \
-            --generate-notes \
+            --title "qvantum-client ${TAG#v}" \
+            --notes-file "$RUNNER_TEMP/release-body.md" \
             --verify-tag
