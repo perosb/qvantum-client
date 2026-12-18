@@ -52,8 +52,11 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   `main` and any tag that does not equal `__version__`.
 - **Releases go through PyPI trusted publishing.** The `pypi` environment
   requires a reviewer; no long-lived PyPI token exists in the repository. A
-  version already on PyPI is spent — bump instead of re-uploading. The release
-  notes are generated deterministically, with no third-party secret.
+  version already on PyPI is spent — bump instead of re-uploading. The optional
+  `OPENROUTER_API_KEY` is the only third-party secret: the release-notes
+  generator uses it for the overview polish and theme grouping (only
+  already-public PR titles/summaries are sent; a deterministic fallback runs
+  when the secret is absent or the API fails).
 - **Release Drafter keeps a draft release** (`.github/workflows/release-drafter.yml`
   + `.github/release-drafter.yml`): the **Next release** draft (placeholder tag
   `next`) is updated on every push to `main` with the merged PRs since the last
@@ -63,11 +66,12 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   `publish-lib.yml` on `release: published`.
 - **GitHub Releases are updated after the upload succeeds** (`release` job): it
   writes `docs/releases/<tag>.md` and the release body with the integration's
-  format (a `Highlights:` overview, New features/Bug fixes sections, compare
-  link, internal footer), deterministically and with no third-party secret
-  (`--polish --themed` with `OPENROUTER_API_KEY` are optional manual flags
-  only). It replaces a published draft's body (or creates the release after a
-  manual tag push; a PyPI-exists check skips re-uploading that second event).
+  format (a `Highlights:` overview, themed sections or New features/Bug fixes,
+  compare link, internal footer), running the generator with `--polish
+  --themed` and `OPENROUTER_API_KEY` and falling back to deterministic text
+  when the key is absent or the API fails. It replaces a published draft's body
+  (or creates the release after a manual tag push; a PyPI-exists check skips
+  re-uploading that second event).
   The notes are pushed to `release-notes/<tag>` and a PR is opened (never a
   direct push to `main`); merge that docs PR after the release. The link in
   the release body points at `docs/releases/<tag>.md` and resolves once that
