@@ -93,8 +93,12 @@ watch for:
   merged PRs' titles/labels/`## Summary`, so a PR title or summary that the
   diff contradicts ships wrong release notes.
 - **Secrets or long-lived tokens.** Publishing uses PyPI trusted publishing
-  (OIDC `id-token` in the `pypi` environment) — no token belongs in the repo,
-  workflow secrets beyond GitHub's own, or logs.
+  (OIDC `id-token` in the `pypi` environment) — no publishing token belongs in
+  the repo, workflows or logs. `OPENROUTER_API_KEY` is the one allowed optional
+  third-party secret: the release-notes generator uses it to polish the overview
+  and group themes (deterministic fallback without it, and only already-public
+  PR titles/summaries are sent — same role as in the integration repository's
+  release workflow).
 - Missing tests when behaviour changes (the suite runs without Home Assistant;
   coverage floor is 92 %, `ruff` is a gate), or coverage risks.
 
