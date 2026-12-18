@@ -1,9 +1,9 @@
 """The library must stay free of Home Assistant and of its own transports at import.
 
-The AST walk is the same guard the Home Assistant integration carried for its
-vendored copy: no module under ``qvantum_client`` may import ``homeassistant``
-or ``custom_components``, and no relative import may climb above the package
-root. Importing the bare package must not pull ``aiohttp`` or
+The AST walk keeps the library independent of the Home Assistant integration
+that consumes it from PyPI: no module under ``qvantum_client`` may import
+``homeassistant`` or ``custom_components``, and no relative import may climb
+above the package root. Importing the bare package must not pull ``aiohttp`` or
 ``modbus_connection`` via the ``cloud``/``modbus`` subpackages.
 """
 

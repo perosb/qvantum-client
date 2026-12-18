@@ -169,9 +169,10 @@ index) and creates the GitHub Release in the same format as the integration
 repository's notes: an overview paragraph, themed sections (or New
 features/Bug fixes) built from each merged PR's `## Summary`, a compare link
 and an internal-changes footer, polished/grouped through OpenRouter when
-`OPENROUTER_API_KEY` is set. The notes are committed to `main` and the release
-is only created after the PyPI upload succeeded — so write user-facing PR
-titles and `## Summary` sections while developing.
+`OPENROUTER_API_KEY` is set. The notes are pushed to a `release-notes/<tag>` branch with a PR
+(never directly to `main`) and the release is only created after the PyPI
+upload succeeded — so write user-facing PR titles and `## Summary` sections
+while developing.
 
 A tag on a commit not reachable from `main`, or a tag whose number is not
 `__version__`, fails the workflow without uploading: delete the tag and retag
