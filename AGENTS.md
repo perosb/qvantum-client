@@ -27,6 +27,9 @@ break its relative-import layout without updating the sync list there.
 - **Releases go through PyPI trusted publishing.** The `pypi` environment
   requires a reviewer; no long-lived PyPI token exists in the repository. A
   version already on PyPI is spent — bump instead of re-uploading.
+- **GitHub Releases are created after the upload succeeds** (`release` job,
+  `gh release create --generate-notes`), so commit and PR subjects are the
+  release notes: keep them user-facing conventional commits.
 - Conventional commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`,
   `chore:`) with an imperative subject.
 

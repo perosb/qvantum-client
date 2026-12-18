@@ -82,3 +82,27 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
+
+  release:
+    # Runs only after the PyPI upload succeeded, so a failed publish leaves no
+    # GitHub release behind. Notes are generated from the commits/PRs since the
+    # previous release — write user-facing conventional commit subjects.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists"
+            exit 0
+          fi
+          gh release create "$TAG" \
+            --title "qvantum-client ${TAG#lib-v}" \
+            --generate-notes \
+            --verify-tag

@@ -160,9 +160,14 @@ While the major is 0:
 4. Tag the merged commit and push the tag:
    `git tag lib-v<version> <main-sha> && git push origin lib-v<version>`.
 5. Approve the `pypi` deployment in the running **Publish qvantum-client**
-   workflow (the `pypi` environment requires a reviewer).
+   workflow (if the `pypi` environment requires a reviewer).
 6. Verify `https://pypi.org/project/qvantum-client/` and
    `pip download qvantum-client==<version>`.
+
+The workflow's `release` job then creates a GitHub Release for the tag with
+notes generated from the commits since the previous release — so write
+conventional, user-facing commit subjects (and PR titles) while developing.
+A release is only created after the PyPI upload succeeded.
 
 A tag on a commit not reachable from `main`, or a tag whose number is not
 `__version__`, fails the workflow without uploading: delete the tag and retag
