@@ -190,11 +190,12 @@ developing.
    `pip download qvantum-client==<version>`, and merge the release-notes PR.
 
 The generated notes follow the integration repository's format: a
-`Highlights:` overview, New features/Bug fixes sections built from each merged
-PR's `## Summary`, a compare link and an internal-changes footer. The
-generator also accepts `--polish --themed` when run manually with
-`OPENROUTER_API_KEY`, but the release job runs the deterministic path with no
-third-party secret.
+`Highlights:` overview, themed sections or New features/Bug fixes built from
+each merged PR's `## Summary`, a compare link and an internal-changes footer.
+The release job runs the generator with `--polish --themed` and the optional
+`OPENROUTER_API_KEY` secret (only already-public PR titles/summaries are sent);
+without the secret, or if the API call fails, it falls back to deterministic
+text.
 
 A tag on a commit not reachable from `main`, or a tag whose number is not
 `__version__`, fails the workflow without uploading: delete the tag and retag
