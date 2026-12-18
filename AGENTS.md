@@ -53,12 +53,13 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   notes are generated deterministically, with no third-party secret.
 - **GitHub Releases are created after the upload succeeds** (`release` job):
   it writes `docs/releases/<tag>.md` and the release body with the integration's
-  format (overview, themes/sections, compare link, internal footer) and needs
-  `OPENROUTER_API_KEY` for the overview polish/theme grouping (deterministic
-  fallback without it). The notes are pushed to `release-notes/<tag>` and a PR
-  is opened (never a direct push to `main`); merge that docs PR after the
-  release. The link in the release body points at
-  `docs/releases/<tag>.md` and resolves once that PR is merged.
+  format (a `Highlights:` overview, New features/Bug fixes sections, compare
+  link, internal footer), deterministically and with no third-party secret
+  (`--polish --themed` with `OPENROUTER_API_KEY` are optional manual flags
+  only). The notes are pushed to `release-notes/<tag>` and a PR is opened
+  (never a direct push to `main`); merge that docs PR after the release. The
+  link in the release body points at `docs/releases/<tag>.md` and resolves
+  once that PR is merged.
 - The version tag is plain `v<version>` (the initial `lib-v0.1.2` tag predates
   dropping the `lib-` prefix); 0.1.0/0.1.1 were published from the integration
   repository.
