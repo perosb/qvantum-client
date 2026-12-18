@@ -1,0 +1,21 @@
+include-pre-releases: false
+change-template: "- #$NUMBER $TITLE @$AUTHOR"
+sort-direction: ascending
+template: |
+  # What's Changed
+
+  $CHANGES
+
+include-labels:
+  - "bug"
+  - "enhancement"
+  - "chore"
+categories:
+  - title: "New features"
+    label: "enhancement"
+
+  - title: "Bug fixes"
+    label: "bug"
+
+  - title: "Chores"
+    label: "chore"

@@ -11,6 +11,12 @@ Async Python client for Qvantum heat pumps, with two transports:
 - **local Modbus TCP** — the pump's register map over an injected
   `modbus_connection.ModbusUnit`, `qvantum_client.modbus`
 
+It is the client used by the Home Assistant integration
+[`perosb/qvantum_custom_component`](https://github.com/perosb/qvantum_custom_component),
+which installs this package from PyPI. Release notes for every version live in
+[`docs/releases/`](docs/releases/) and on the
+[GitHub releases page](https://github.com/perosb/qvantum-client/releases).
+
 The package imports neither Home Assistant nor either transport's dependency at
 top level: `import qvantum_client` pulls only the standard library.
 
@@ -152,39 +158,49 @@ While the major is 0:
 | new backwards-compatible capability | minor (`0.1.0` → `0.2.0`) |
 | bug fix, docs or metadata only, no API change | patch (`0.1.0` → `0.1.1`) |
 
-1. Change `__version__` in `src/qvantum_client/__init__.py` — in the PR
-   carrying the change, or in a dedicated `chore: bump version` PR.
-2. Run `pytest tests`, `ruff check .` and, if packaging metadata changed,
-   `python -m build && python -m twine check dist/*`.
-3. Merge the PR to `main`.
-4. Tag the merged commit and push the tag:
-   `git tag v<version> <main-sha> && git push origin v<version>`.
-5. Approve the `pypi` deployment in the running **Publish qvantum-client**
-   workflow (if the `pypi` environment requires a reviewer).
-6. Verify `https://pypi.org/project/qvantum-client/` and
-   `pip download qvantum-client==<version>`.
+The `Release Drafter` workflow keeps a draft GitHub Release titled **Next
+release** (placeholder tag `next`) updated on every push to `main` with the
+merged pull requests since the last release. PR titles are labelled
+automatically by the `PR title` / `PR labels` workflows — `feat…` →
+`enhancement`, `fix…` → `bug`, everything else → `chore` (a `ci` scope is a
+chore) — which groups the draft and feeds the generated release notes. Write
+conventional, user-facing PR titles and `## Summary` sections while
+developing.
 
-The workflow's `release` job then writes `docs/releases/<tag>.md` (plus the
-index) and creates the GitHub Release in the same format as the integration
-repository's notes: a `Highlights:` overview paragraph, New features/Bug
-fixes sections built from each merged PR's `## Summary`, a compare link and an
-internal-changes footer (the generator also accepts `--polish --themed` when
-run manually with `OPENROUTER_API_KEY`, but the release job runs the
-deterministic path). The notes are pushed to a `release-notes/<tag>` branch with a PR
-(never directly to `main`) and the release is only created after the PyPI
-upload succeeded — so write user-facing PR titles and `## Summary` sections
-while developing.
+1. Change `__version__` in `src/qvantum_client/__init__.py` — in the PR
+   carrying the change, or in a dedicated `chore: bump version` PR — run
+   `pytest tests`, `ruff check .` and, if packaging metadata changed,
+   `python -m build && python -m twine check dist/*`, then merge to `main`.
+2. Open the **Next release** draft on GitHub, change its tag from `next` to
+   `v<version>` (matching `__version__`) and its title to
+   `qvantum-client <version>`, and **publish** it. (A pushed `v<version>` tag or
+   **Run workflow** with the tag as input triggers the same workflow for a
+   retry.)
+3. The published release fires `publish-lib.yml` (`release: published`): it
+   checks the tag is reachable from `main` and equals `__version__`, publishes
+   to PyPI through trusted publishing (OIDC `id-token` in the `pypi`
+   environment — no long-lived token), then the `release` job writes
+   `docs/releases/<tag>.md` plus the index, opens a `release-notes/<tag>` PR
+   (never a direct push to `main`; merge it after the release) and replaces
+   the release body with the generated notes. If the version is already on
+   PyPI the upload is skipped, so the workflow's own release creation cannot
+   re-upload a spent version.
+4. Approve the `pypi` deployment if the `pypi` environment requires a
+   reviewer, verify `https://pypi.org/project/qvantum-client/` and
+   `pip download qvantum-client==<version>`, and merge the release-notes PR.
+
+The generated notes follow the integration repository's format: a
+`Highlights:` overview, New features/Bug fixes sections built from each merged
+PR's `## Summary`, a compare link and an internal-changes footer. The
+generator also accepts `--polish --themed` when run manually with
+`OPENROUTER_API_KEY`, but the release job runs the deterministic path with no
+third-party secret.
 
 A tag on a commit not reachable from `main`, or a tag whose number is not
 `__version__`, fails the workflow without uploading: delete the tag and retag
 the right commit. A retry of an existing tag is **Run workflow** with the tag
 as input — but a version already on PyPI is spent and must never be uploaded
 again with different content; bump instead.
-
-`publish-lib.yml` uploads through **trusted publishing** (OIDC `id-token`
-in the `pypi` environment — no long-lived token). One-time setup on PyPI is a
-trusted (or pending) publisher naming this repository, the workflow file
-`publish-lib.yml` and the environment `pypi`.
 
 `qvantum-client` 0.1.0 and 0.1.1 were first published from the Home Assistant
 integration repository (`perosb/qvantum_custom_component`), which now depends

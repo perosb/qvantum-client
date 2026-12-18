@@ -1,0 +1,40 @@
+name: Release Drafter
+
+# Maintains the "Next release" draft with the merged pull requests since the
+# last published release. The tag is the placeholder `next`; when cutting a
+# release, edit the draft's tag to `v<version>` (matching __version__) and
+# publish it — publishing triggers publish-lib.yml.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      # Release-notes commits (the release job opens a docs PR) must not
+      # re-trigger the drafter and try to recreate a draft.
+      - "docs/releases/**"
+
+permissions:
+  contents: read
+
+jobs:
+  release-drafter:
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+
+    name: Release Drafter
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v6
+
+      - name: Run Release Drafter
+        uses: release-drafter/release-drafter@v7.2.0
+        with:
+          name: "Next release"
+          tag: "next"
+          include-pre-releases: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
