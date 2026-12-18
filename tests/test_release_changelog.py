@@ -210,3 +210,15 @@ def test_main_dry_run_renders_without_writing(changelog, monkeypatch, capsys):
     assert "# v0.1.3" in out
     assert "## New features" in out
     assert "New thing" in out
+
+
+def test_chore_label_and_ci_scope_never_reach_release_sections(changelog):
+    # pr-labels maps a ci scope to chore; the generator must respect that even
+    # when the title starts with feat(ci): or fix(ci):.
+    assert changelog.category_for(_pr(changelog, title="feat(ci): tooling", labels=("chore",))) is None
+    assert changelog.category_for(_pr(changelog, title="fix(ci): tooling", labels=("chore",))) is None
+    # Without the label fallback, a ci-only scope is still internal.
+    assert changelog.category_for(_pr(changelog, title="feat(ci): tooling", labels=())) is None
+    assert changelog.category_for(_pr(changelog, title="fix(ci): tooling", labels=())) is None
+    # A mixed scope touches the product and keeps its type.
+    assert changelog.category_for(_pr(changelog, title="feat(ci,modbus): thing", labels=())) == "New features"
