@@ -2,7 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/qvantum-client.svg)](https://pypi.org/project/qvantum-client/)
 [![Python versions](https://img.shields.io/pypi/pyversions/qvantum-client.svg)](https://pypi.org/project/qvantum-client/)
-[![Downloads](https://img.shields.io/pypi/dm/qvantum-client.svg)](https://pypi.org/project/qvantum-client/)
+[![CI](https://img.shields.io/github/actions/workflow/status/perosb/qvantum-client/ci.yml?branch=main&label=ci)](https://github.com/perosb/qvantum-client/actions/workflows/ci.yml)
 [![License](https://img.shields.io/pypi/l/qvantum-client.svg)](LICENSE)
 
 Async Python client for Qvantum heat pumps, with two transports:
