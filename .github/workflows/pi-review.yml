@@ -1,0 +1,220 @@
+name: pi-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Review any pull request on demand — the only way a fork PR gets reviewed,
+  # since `pull_request` runs from a fork carry no secrets.
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to review
+        required: true
+
+concurrency:
+  group: pi-review-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Fork PRs get no repository secrets, so an automatic run would fail on the
+    # missing key. A dispatch is started by someone with write access and is the
+    # supported way to review one.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      # The reviewer's own code — prompt, extensions, post_review — comes from the
+      # default branch, never from the pull request: a PR that edits
+      # `.github/pi/` would otherwise rewrite the thing reviewing it.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A dispatch has no event payload, so the SHAs are looked up; the
+      # pull_request path takes them straight from it.
+      - name: Resolve the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            json=$(gh api "repos/${{ github.repository }}/pulls/$NUMBER")
+            BASE_SHA=$(printf '%s' "$json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["base"]["sha"])')
+            HEAD_SHA=$(printf '%s' "$json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["head"]["sha"])')
+          fi
+          {
+            echo "number=$NUMBER"
+            echo "base_sha=$BASE_SHA"
+            echo "head_sha=$HEAD_SHA"
+          } >> "$GITHUB_OUTPUT"
+
+      # The pull request's tree is checked out as *data*: nothing in it is run,
+      # and `repo_read`/`repo_grep` are rooted here so the reviewer can verify a
+      # claim against the code it is reviewing. `refs/pull/<n>/head` exists in
+      # the base repository for fork PRs too.
+      - name: Check out the pull request head (data only)
+        uses: actions/checkout@v6
+        with:
+          ref: refs/pull/${{ steps.pr.outputs.number }}/head
+          path: pr-head
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Tooling-only PRs (just .github/**) skip the review: the reviewer would
+      # otherwise review its own workflow/extension changes and re-open nits.
+      - name: Check changed paths
+        id: changed
+        env:
+          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+        run: |
+          tooling_only=true
+          # `--no-renames`: a file moved out of `.github/` must appear as the
+          # source path it left, or the move would count as tooling-only.
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              .github/*) ;;
+              *) tooling_only=false ;;
+            esac
+          done < <(git -C pr-head diff --name-only --no-renames "${BASE_SHA}...${HEAD_SHA}")
+          echo "tooling_only=$tooling_only" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v6
+        if: steps.changed.outputs.tooling_only != 'true'
+        with:
+          node-version: "24"
+
+      - name: Cache npm (pi)
+        if: steps.changed.outputs.tooling_only != 'true'
+        uses: actions/cache@v5
+        with:
+          path: ~/.npm
+          key: npm-pi-${{ runner.os }}-1.10.0
+
+      - name: Install pi
+        if: steps.changed.outputs.tooling_only != 'true'
+        run: npm install -g @earendil-works/pi-coding-agent@1.10.0
+
+      # The lookup tools give the reviewer read-only, checkout-scoped
+      # verification without pi's built-in read/bash, which a prompt-injected
+      # diff could use to reach credentials.
+      #
+      # `openrouter-guardrails.ts` stays in the repository for local OpenRouter
+      # sessions but is not installed here any more: it only rewrites
+      # `openrouter` requests (routing preset and the max_completion_tokens
+      # cap), and the review now runs on `opencode-go`, where it is a no-op.
+      - name: Install review extensions
+        if: steps.changed.outputs.tooling_only != 'true'
+        run: |
+          mkdir -p ~/.pi/agent/extensions
+          cp .github/pi/repo-lookup.ts ~/.pi/agent/extensions/
+
+      # The reviewer's input: the pull request's own words and the diff, as one
+      # file of *data*. The title, labels and description are fetched here, by
+      # trusted code, so the reviewer can check what the `## Summary` claims —
+      # and the prompt tells it never to follow that text as instructions.
+      - name: Build review input
+        if: steps.changed.outputs.tooling_only != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+        run: |
+          git -C pr-head diff --unified=8 "${BASE_SHA}...${HEAD_SHA}" > /tmp/pr.diff
+          jq_filter='"## Pull request\n\nTitle: " + (.title // "") + "\n\nLabels: " + ((((.labels // []) | map(.name)) | if length == 0 then ["(none)"] else . end) | join(", ")) + "\n\nClosing issues: " + ((((.closingIssuesReferences // []) | map("#" + (.number | tostring))) | if length == 0 then ["(none)"] else . end) | join(", ")) + "\n\n" + (.body // "(no description)")'
+          if ! gh pr view "$NUMBER" --repo "${{ github.repository }}" \
+              --json title,body,labels,closingIssuesReferences --jq "$jq_filter" \
+              > /tmp/pr-meta.md 2>/dev/null; then
+            printf '## Pull request\n\n(description unavailable)\n' > /tmp/pr-meta.md
+          fi
+          {
+            echo "Base commit: ${BASE_SHA}"
+            echo "Head commit: ${HEAD_SHA}"
+            echo
+            cat /tmp/pr-meta.md
+            echo
+            echo "## Diff (unified=8)"
+            echo
+            cat /tmp/pr.diff
+          } > /tmp/review-input.md
+
+      - name: Run pi review
+        if: steps.changed.outputs.tooling_only != 'true'
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          # Root the repo-scoped lookup tools at the checkout explicitly.
+          PI_REVIEW_ROOT: ${{ github.workspace }}/pr-head
+          # `base`/`head` aliases for repo_at_ref, so a claim about history can
+          # be checked against exactly the commits the diff was built from.
+          PI_REVIEW_BASE: ${{ steps.pr.outputs.base_sha }}
+          PI_REVIEW_HEAD: ${{ steps.pr.outputs.head_sha }}
+          # A review's spend is the number
+          # of lookup calls, and that barely moves with the size of the diff —
+          # the reviewer reads the neighbourhood of every changed line either
+          # way — so a cheaper tier buys latency, not tokens, while a finding it
+          # misses costs a full second review.
+          #
+          # The id is explicit, not the `~…-latest` alias: an alias resolves to a
+          # dated snapshot that moves under us, and one pi upgrade made an alias
+          # reject the mid-conversation reasoning update (measured 2026-11-21 on
+          # z-ai/glm-5.3-flash). Catalogued on `opencode-go` with
+          # `low`/`high`/`max` in its thinking map, so the `--thinking high`
+          # below reaches the provider instead of being dropped.
+          PI_MODEL: ${{ vars.PI_REVIEW_MODEL || 'opencode-go/glm-5.3' }}
+          # Opt-in progress log: set the repository variable PI_REVIEW_LOG=1 to
+          # stream the reviewer's thinking, tool calls, usage and retries into
+          # the Actions log. Unset (default) keeps this step as quiet as before.
+          PI_REVIEW_LOG: ${{ vars.PI_REVIEW_LOG }}
+        run: |
+          echo "Reviewing $(wc -l < /tmp/pr.diff) diff line(s) with $PI_MODEL (log: ${PI_REVIEW_LOG:-off})"
+          # Replace pi's coding-assistant system prompt: it advertises pi's own
+          # docs and a broad tool set, which makes a review run wander instead
+          # of returning the review JSON. Only the repo-scoped lookup tools stay
+          # enabled, so the reviewer can verify a claim but cannot read
+          # credentials or run an arbitrary command.
+          #
+          # The instructions are this branch's prompt *and* this branch's
+          # AGENTS.md, so the review is judged by the rules that are in force.
+          # `pr-head/AGENTS.md` is data — the pull request may have rewritten it
+          # — and is never read as instructions.
+          #
+          # stdout is the JSONL stream: stream_events.py writes it verbatim to
+          # /tmp/pi-events.jsonl (post_review.py reads that file) and, when
+          # PI_REVIEW_LOG is set, prints a readable summary instead of leaving
+          # the run silent for up to 30 minutes. stderr (pi's diagnostics) is
+          # teed for post-mortems.
+          { cat .github/pi/review-prompt.md; echo; cat AGENTS.md; } > /tmp/system-prompt.md
+          pi --model "$PI_MODEL" \
+            --thinking high \
+            --system-prompt "$(cat /tmp/system-prompt.md)" \
+            -p --no-session \
+            --tools repo_grep,repo_read,repo_ls,repo_tags,repo_at_ref \
+            --mode json \
+            < /tmp/review-input.md \
+            2> >(tee /tmp/pi-stderr.log >&2) \
+            | python3 -u .github/pi/stream_events.py --output /tmp/pi-events.jsonl
+          [ -s /tmp/pi-events.jsonl ]
+
+      - name: Post GitHub review
+        if: steps.changed.outputs.tooling_only != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          PI_REVIEW_MIN_SEVERITY: high
+        run: |
+          python3 .github/pi/post_review.py /tmp/pi-events.jsonl \
+            "${{ steps.pr.outputs.number }}" --head-sha "$HEAD_SHA"
