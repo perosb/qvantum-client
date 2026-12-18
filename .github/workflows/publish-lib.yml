@@ -108,13 +108,11 @@ jobs:
       - name: Generate release notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           python .github/scripts/generate_release_changelog.py \
             --repo "$GITHUB_REPOSITORY" \
             --tag "$TAG" \
-            --polish --themed \
             --body-out "$RUNNER_TEMP/release-body.md"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

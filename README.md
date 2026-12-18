@@ -166,10 +166,11 @@ While the major is 0:
 
 The workflow's `release` job then writes `docs/releases/<tag>.md` (plus the
 index) and creates the GitHub Release in the same format as the integration
-repository's notes: an overview paragraph, themed sections (or New
-features/Bug fixes) built from each merged PR's `## Summary`, a compare link
-and an internal-changes footer, polished/grouped through OpenRouter when
-`OPENROUTER_API_KEY` is set. The notes are pushed to a `release-notes/<tag>` branch with a PR
+repository's notes: a `Highlights:` overview paragraph, New features/Bug
+fixes sections built from each merged PR's `## Summary`, a compare link and an
+internal-changes footer (the generator also accepts `--polish --themed` when
+run manually with `OPENROUTER_API_KEY`, but the release job runs the
+deterministic path). The notes are pushed to a `release-notes/<tag>` branch with a PR
 (never directly to `main`) and the release is only created after the PyPI
 upload succeeded — so write user-facing PR titles and `## Summary` sections
 while developing.

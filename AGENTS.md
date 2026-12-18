@@ -49,10 +49,8 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   `main` and any tag that does not equal `__version__`.
 - **Releases go through PyPI trusted publishing.** The `pypi` environment
   requires a reviewer; no long-lived PyPI token exists in the repository. A
-  version already on PyPI is spent — bump instead of re-uploading. The optional
-  `OPENROUTER_API_KEY` secret is the only third-party key: the release-notes
-  generator uses it to polish the overview and group themes (deterministic
-  text without it, and only already-public PR titles/summaries are sent).
+  version already on PyPI is spent — bump instead of re-uploading. The release
+  notes are generated deterministically, with no third-party secret.
 - **GitHub Releases are created after the upload succeeds** (`release` job):
   it writes `docs/releases/<tag>.md` and the release body with the integration's
   format (overview, themes/sections, compare link, internal footer) and needs
