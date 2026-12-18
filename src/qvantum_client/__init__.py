@@ -1,8 +1,8 @@
 """Qvantum communication library (cloud HTTP + local Modbus TCP).
 
 This package must not import Home Assistant. It is published as the
-``qvantum-client`` distribution and vendored into the Qvantum Home Assistant
-integration as ``custom_components/qvantum/client``.
+``qvantum-client`` distribution; the Qvantum Home Assistant integration
+(``perosb/qvantum_custom_component``) installs it from PyPI.
 
 Transport implementations live in ``qvantum_client.cloud`` and
 ``qvantum_client.modbus`` and are imported from those subpackages so

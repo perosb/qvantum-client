@@ -2,8 +2,8 @@
 
 Standalone async client for Qvantum heat pumps (cloud HTTP + local Modbus TCP),
 published to PyPI as `qvantum-client`. The Home Assistant integration
-`perosb/qvantum_custom_component` keeps a vendored copy of this package; do not
-break its relative-import layout without updating the sync list there.
+`perosb/qvantum_custom_component` depends on this package from PyPI; keep
+backwards-compatible 0.x releases in mind when changing public APIs.
 
 ## Workflow
 
@@ -11,9 +11,11 @@ break its relative-import layout without updating the sync list there.
   conventionally (`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:`),
   push the branch and open a pull request. The `main review` ruleset allows only
   squash merges and blocks a pull request until every review thread is resolved.
-- The PR title and `## Summary` are what users see in the GitHub Release and
-  PyPI-linked notes (commit/PR subjects feed `--generate-notes`), so write them
-  for users, not for reviewers.
+- The PR title, labels and `## Summary` are the release-note input: the
+  release job builds `docs/releases/<tag>.md` and the GitHub Release body from
+  the merged PRs (themed prose, or New features/Bug fixes, via
+  `.github/scripts/generate_release_changelog.py`). Write them for users, not
+  for reviewers.
 - Wait for CI (`.github/workflows/ci.yml`) and the Pi review workflow to finish.
   Address findings, reply in each thread and resolve it, then squash-merge on
   green. Never merge a red or pending run.
@@ -42,15 +44,25 @@ break its relative-import layout without updating the sync list there.
   `ruff==0.17.6`. Run `uv run --with ruff==0.17.6 ruff check --fix` locally.
 - **Version bumps are manual.** `__version__` in
   `src/qvantum_client/__init__.py` is the single source (`pyproject.toml` reads
-  it through `dynamic`). Bump it in a PR, merge, then tag `lib-v<version>` on the
+  it through `dynamic`). Bump it in a PR, merge, then tag `v<version>` on the
   merged `main` commit. `publish-lib.yml` refuses any tag not reachable from
   `main` and any tag that does not equal `__version__`.
 - **Releases go through PyPI trusted publishing.** The `pypi` environment
   requires a reviewer; no long-lived PyPI token exists in the repository. A
-  version already on PyPI is spent — bump instead of re-uploading.
-- **GitHub Releases are created after the upload succeeds** (`release` job,
-  `gh release create --generate-notes`), so commit and PR subjects are the
-  release notes: keep them user-facing conventional commits.
+  version already on PyPI is spent — bump instead of re-uploading. The release
+  notes are generated deterministically, with no third-party secret.
+- **GitHub Releases are created after the upload succeeds** (`release` job):
+  it writes `docs/releases/<tag>.md` and the release body with the integration's
+  format (a `Highlights:` overview, New features/Bug fixes sections, compare
+  link, internal footer), deterministically and with no third-party secret
+  (`--polish --themed` with `OPENROUTER_API_KEY` are optional manual flags
+  only). The notes are pushed to `release-notes/<tag>` and a PR is opened
+  (never a direct push to `main`); merge that docs PR after the release. The
+  link in the release body points at `docs/releases/<tag>.md` and resolves
+  once that PR is merged.
+- The version tag is plain `v<version>` (the initial `lib-v0.1.2` tag predates
+  dropping the `lib-` prefix); 0.1.0/0.1.1 were published from the integration
+  repository.
 - Conventional commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`,
   `chore:`) with an imperative subject.
 

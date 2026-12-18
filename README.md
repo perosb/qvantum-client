@@ -140,7 +140,7 @@ The version lives in exactly one place: `__version__` in
 
 ## Releasing
 
-The bump is **manual, on purpose**. `publish-lib.yml` refuses any `lib-v*` tag
+The bump is **manual, on purpose**. `publish-lib.yml` refuses any `v*` tag
 whose number differs from `__version__`, so a forgotten or mismatched bump
 fails the job instead of shipping the wrong version.
 
@@ -158,16 +158,22 @@ While the major is 0:
    `python -m build && python -m twine check dist/*`.
 3. Merge the PR to `main`.
 4. Tag the merged commit and push the tag:
-   `git tag lib-v<version> <main-sha> && git push origin lib-v<version>`.
+   `git tag v<version> <main-sha> && git push origin v<version>`.
 5. Approve the `pypi` deployment in the running **Publish qvantum-client**
    workflow (if the `pypi` environment requires a reviewer).
 6. Verify `https://pypi.org/project/qvantum-client/` and
    `pip download qvantum-client==<version>`.
 
-The workflow's `release` job then creates a GitHub Release for the tag with
-notes generated from the commits since the previous release — so write
-conventional, user-facing commit subjects (and PR titles) while developing.
-A release is only created after the PyPI upload succeeded.
+The workflow's `release` job then writes `docs/releases/<tag>.md` (plus the
+index) and creates the GitHub Release in the same format as the integration
+repository's notes: a `Highlights:` overview paragraph, New features/Bug
+fixes sections built from each merged PR's `## Summary`, a compare link and an
+internal-changes footer (the generator also accepts `--polish --themed` when
+run manually with `OPENROUTER_API_KEY`, but the release job runs the
+deterministic path). The notes are pushed to a `release-notes/<tag>` branch with a PR
+(never directly to `main`) and the release is only created after the PyPI
+upload succeeded — so write user-facing PR titles and `## Summary` sections
+while developing.
 
 A tag on a commit not reachable from `main`, or a tag whose number is not
 `__version__`, fails the workflow without uploading: delete the tag and retag
@@ -181,8 +187,9 @@ trusted (or pending) publisher naming this repository, the workflow file
 `publish-lib.yml` and the environment `pypi`.
 
 `qvantum-client` 0.1.0 and 0.1.1 were first published from the Home Assistant
-integration repository (`perosb/qvantum_custom_component`), which keeps a
-vendored copy of this library at `custom_components/qvantum/client/`.
+integration repository (`perosb/qvantum_custom_component`), which now depends
+on this package from PyPI. `lib-v0.1.2` was the initial tag here before the
+`lib-` prefix was dropped; releases use `v*` tags (`v0.1.3`, …).
 
 ## License
 
