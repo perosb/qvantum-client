@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from modbus_connection import ModbusError
 from modbus_connection.mock import MockModbusConnection
+
 from qvantum_client.constants import alias_heating_curve_settings
 from qvantum_client.exceptions import TransportError
 from qvantum_client.modbus import QvantumModbusClient

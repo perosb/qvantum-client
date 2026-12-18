@@ -12,6 +12,7 @@ from email.utils import format_datetime
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+
 from qvantum_client.cloud import QvantumCloudClient
 from qvantum_client.cloud.client import _parse_retry_after
 from qvantum_client.cloud.endpoints import VENTILATION_BOOST_MINUTES

@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock
 
 import aiohttp
 import pytest
+
 from qvantum_client.cloud import QvantumCloudClient
 from qvantum_client.cloud.endpoints import HTTP_TIMEOUT
 from qvantum_client.exceptions import (

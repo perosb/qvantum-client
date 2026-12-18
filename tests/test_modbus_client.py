@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 from modbus_connection.mock import MockModbusConnection
+
 from qvantum_client.constants import (
     DHW_MODE_EXTRA,
     DHW_MODE_NORMAL,

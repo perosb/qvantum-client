@@ -3,6 +3,7 @@
 import pytest
 from modbus_connection.exceptions import IllegalDataAddressError
 from modbus_connection.mock import MockModbusConnection
+
 from qvantum_client.modbus.device import (
     IdentityProbeError,
     QvantumModbusDevice,
