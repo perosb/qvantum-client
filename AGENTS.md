@@ -5,6 +5,27 @@ published to PyPI as `qvantum-client`. The Home Assistant integration
 `perosb/qvantum_custom_component` keeps a vendored copy of this package; do not
 break its relative-import layout without updating the sync list there.
 
+## Workflow
+
+- **Never push to `main`.** Create a feature branch from the latest `main`, commit
+  conventionally (`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:`),
+  push the branch and open a pull request. The `main review` ruleset allows only
+  squash merges and blocks a pull request until every review thread is resolved.
+- The PR title and `## Summary` are what users see in the GitHub Release and
+  PyPI-linked notes (commit/PR subjects feed `--generate-notes`), so write them
+  for users, not for reviewers.
+- Wait for CI (`.github/workflows/ci.yml`) and the Pi review workflow to finish.
+  Address findings, reply in each thread and resolve it, then squash-merge on
+  green. Never merge a red or pending run.
+- A bug report gets a regression test in the same pull request. The document
+  that owns a changed statement (README, this file, a docstring) moves in the
+  same PR — a stale sentence is a defect.
+- One concern per PR. Stacked work uses official `gh stack`
+  (`init`/`link`/`merge --yes --squash`), never manual cherry-picking across
+  branches.
+- The repository's import commits predate the `main review` ruleset; everything
+  after them lands through PRs.
+
 ## Rules
 
 - **No Home Assistant imports, ever.** `tests/test_no_ha.py` enforces that no
