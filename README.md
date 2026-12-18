@@ -111,6 +111,69 @@ The register and setting names live in `qvantum_client.constants`,
 that needs a canonical key (e.g. `HEATING_CURVE_OUTDOOR_TEMPS`) imports it from
 there rather than hard-coding a string.
 
+## Development
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-test.txt
+pip install -e .
+pytest tests
+```
+
+The suite must pass in a virtualenv that never installs Home Assistant —
+`tests/test_no_ha.py` enforces that the package imports without it, that
+`import qvantum_client` pulls neither `aiohttp` nor `modbus_connection`, and
+that each transport imports without the other's dependency. Coverage floor is
+92 % (`--cov=qvantum_client` in `pyproject.toml`); `ruff` runs with the
+configuration in `ruff.toml`. CI runs the suite on Python 3.13 and 3.14,
+builds the sdist/wheel, runs `twine check` and imports the wheel in a bare
+venv with `--no-deps`.
+
+The version lives in exactly one place: `__version__` in
+`src/qvantum_client/__init__.py`; `pyproject.toml` reads it through
+`dynamic = ["version"]`.
+
+## Releasing
+
+The bump is **manual, on purpose**. `publish-lib.yml` refuses any `lib-v*` tag
+whose number differs from `__version__`, so a forgotten or mismatched bump
+fails the job instead of shipping the wrong version.
+
+While the major is 0:
+
+| Change | Bump |
+|---|---|
+| backwards-incompatible API change | minor (`0.1.0` → `0.2.0`) |
+| new backwards-compatible capability | minor (`0.1.0` → `0.2.0`) |
+| bug fix, docs or metadata only, no API change | patch (`0.1.0` → `0.1.1`) |
+
+1. Change `__version__` in `src/qvantum_client/__init__.py` — in the PR
+   carrying the change, or in a dedicated `chore: bump version` PR.
+2. Run `pytest tests`, `ruff check .` and, if packaging metadata changed,
+   `python -m build && python -m twine check dist/*`.
+3. Merge the PR to `main`.
+4. Tag the merged commit and push the tag:
+   `git tag lib-v<version> <main-sha> && git push origin lib-v<version>`.
+5. Approve the `pypi` deployment in the running **Publish qvantum-client**
+   workflow (the `pypi` environment requires a reviewer).
+6. Verify `https://pypi.org/project/qvantum-client/` and
+   `pip download qvantum-client==<version>`.
+
+A tag on a commit not reachable from `main`, or a tag whose number is not
+`__version__`, fails the workflow without uploading: delete the tag and retag
+the right commit. A retry of an existing tag is **Run workflow** with the tag
+as input — but a version already on PyPI is spent and must never be uploaded
+again with different content; bump instead.
+
+`publish-lib.yml` uploads through **trusted publishing** (OIDC `id-token`
+in the `pypi` environment — no long-lived token). One-time setup on PyPI is a
+trusted (or pending) publisher naming this repository, the workflow file
+`publish-lib.yml` and the environment `pypi`.
+
+`qvantum-client` 0.1.0 and 0.1.1 were first published from the Home Assistant
+integration repository (`perosb/qvantum_custom_component`), which keeps a
+vendored copy of this library at `custom_components/qvantum/client/`.
+
 ## License
 
 MIT — see `LICENSE`.

@@ -1,0 +1,21 @@
+# Same narrow rule set as the parent integration repository
+# (perosb/qvantum_custom_component), so code moved between the two is held to
+# one standard.
+line-length = 100
+target-version = "py313"
+
+[lint]
+select = [
+    "E4",   # import errors
+    "E7",   # statements that are not what they look like
+    "E9",   # syntax / runtime errors
+    "F",    # pyflakes: unused imports, undefined names, redefinitions
+    "I",    # import order
+    "UP",   # pyupgrade
+    "B",    # bugbear
+    "RUF100",  # a `# noqa` that suppresses nothing
+]
+
+[lint.isort]
+combine-as-imports = true
+force-wrap-aliases = true
