@@ -16,6 +16,7 @@ from ..constants import (
     FAN_SPEED_STATE_OFF,
     RELAY_STAGE_POWER_MAP,
 )
+from ..exceptions import TransportError
 from .maps import MODBUS_HOLDING_RANGE, MODBUS_HOLDING_TO_SETTINGS_MAP
 from .model import (
     QvantumCompressorUnits,
@@ -173,8 +174,17 @@ def build_settings_payload(
     return {"settings": [{"name": name, "value": value} for name, value in settings_dict.items()]}
 
 
-class IdentityProbeError(Exception):
-    """The pump did not return a usable serial number."""
+class IdentityProbeError(TransportError):
+    """The pump did not return a usable serial number (Modbus only).
+
+    Inherits from ``TransportError`` so ``except QvantumError`` catches it;
+    takes ``message`` (not ``status``) as its single positional argument.
+    """
+
+    default_message = "Heat pump did not return a serial number"
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(None, message)
 
 
 def decode_serial_number(identity: QvantumIdentity) -> str | None:

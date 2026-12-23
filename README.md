@@ -128,13 +128,18 @@ if result_applied(await client.update_setting(device_id, "tap_water_start", 55))
 
 ## Errors
 
-Every error derives from `QvantumError`:
+Transport and protocol errors derive from `QvantumError` (importable from
+`qvantum_client` or `qvantum_client.exceptions`):
 
 | Exception | Meaning | Aliases |
 |---|---|---|
 | `AuthError` | credentials rejected / token refresh failed | `APIAuthError` |
-| `TransportError` | network failure, HTTP 5xx, Modbus failure | `APIConnectionError` |
+| `TransportError` | network failure, HTTP 5xx, invalid JSON body, Modbus failure | `APIConnectionError` |
 | `RateLimitError` | HTTP 429, carries `retry_after` seconds | `APIRateLimitError` |
+| `IdentityProbeError` | Modbus identity probe returned no usable serial (subclass of `TransportError`, from `qvantum_client.modbus`) | — |
+
+Invalid argument values (an unknown capacity level, fan preset or curve point)
+raise `ValueError` before any request is sent.
 
 ## Public API
 

@@ -35,6 +35,7 @@ from .exceptions import (
     APIConnectionError,
     APIRateLimitError,
     AuthError,
+    QvantumError,
     RateLimitError,
     TransportError,
 )
@@ -75,6 +76,7 @@ __all__ = [
     "MetricsPayload",
     "QvantumClient",
     "QvantumCloudClientProtocol",
+    "QvantumError",
     "QvantumModbusClientProtocol",
     "RELAY_HEAT_L1_POWER_W",
     "RELAY_HEAT_L2_POWER_W",
