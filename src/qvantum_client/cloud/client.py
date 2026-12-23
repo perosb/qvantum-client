@@ -288,6 +288,20 @@ class QvantumCloudClient:
                 response.status, "Invalid JSON response"
             ) from err
 
+    async def _decode_object(self, response: aiohttp.ClientResponse) -> dict[str, Any]:
+        """Decode a JSON object body, mapping non-object bodies to ``TransportError``.
+
+        A gateway or proxy can answer 200 with valid JSON that is an array,
+        string or ``null``; callers expect an object and must not leak
+        ``AttributeError``/``TypeError`` on such a body.
+        """
+        data = await self._decode_json(response)
+        if not isinstance(data, dict):
+            raise TransportError(
+                response.status, "Unexpected JSON response: expected an object"
+            )
+        return data
+
     @staticmethod
     async def _firebase_error_message(
         response: aiohttp.ClientResponse, default: str = "Authentication failed"
@@ -499,7 +513,7 @@ class QvantumCloudClient:
         async with self._track_request(request(url, **kwargs)) as response:
             if validate_status:
                 await self._handle_response(response)
-            data = await self._decode_json(response)
+            data = await self._decode_object(response)
             _LOGGER.debug(
                 "Response received %s: %s", response.status, self._preview(data)
             )
@@ -693,7 +707,7 @@ class QvantumCloudClient:
         ) as response:
             match response.status:
                 case 200:
-                    self._device_metadata = await self._decode_json(response)
+                    self._device_metadata = await self._decode_object(response)
                     self._device_metadata_etag = response.headers.get("ETag")
                 case 401 | 403:
                     await self.unauthenticate()
@@ -825,9 +839,15 @@ class QvantumCloudClient:
         ) as response:
             match response.status:
                 case 200:
-                    data = await self._decode_json(response)
+                    data = await self._decode_object(response)
                     _LOGGER.debug("HTTP values fetched: %s", data)
                     values = data.get("values", {})
+                    if values is not None and not isinstance(values, dict):
+                        _LOGGER.warning(
+                            "Unexpected 'values' payload type %s; keeping cached values.",
+                            type(values).__name__,
+                        )
+                        return None, None, None
                     if isinstance(values, dict):
                         for api_name, canonical in CLOUD_EXTRA_VALUE_NAMES.items():
                             if api_name in values and canonical not in values:
@@ -873,7 +893,7 @@ class QvantumCloudClient:
         ) as response:
             match response.status:
                 case 200:
-                    self._settings_data = await self._decode_json(response)
+                    self._settings_data = await self._decode_object(response)
                     self._settings_etag = response.headers.get("ETag")
                     _LOGGER.debug("HTTP Settings fetched: %s", self._settings_data)
                 case 401 | 403:
@@ -911,7 +931,7 @@ class QvantumCloudClient:
         ) as response:
             match response.status:
                 case 200:
-                    devices_data = await self._decode_json(response)
+                    devices_data = await self._decode_object(response)
                     _LOGGER.debug("Devices fetched successfully: %s", devices_data)
                     return devices_data.get("devices") if devices_data else None
                 case 401 | 403:
@@ -948,7 +968,7 @@ class QvantumCloudClient:
             )
         ) as response:
             await self._handle_response(response)
-            data = await self._decode_json(response)
+            data = await self._decode_object(response)
             _LOGGER.debug(
                 "Access level response received %s: %s", response.status, data
             )
@@ -963,7 +983,7 @@ class QvantumCloudClient:
             )
         ) as response:
             if response.ok:
-                data = await self._decode_json(response)
+                data = await self._decode_object(response)
                 _LOGGER.debug("Response received %s: %s", response.status, data)
                 return data
             _LOGGER.error(

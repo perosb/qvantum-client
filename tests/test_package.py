@@ -102,3 +102,9 @@ def test_the_error_message_keeps_its_shape() -> None:
     assert str(TransportError()) == "API request failed"
     assert str(RateLimitError(429, retry_after=2.0)) == "Rate limit exceeded: 429"
     assert RateLimitError(429, retry_after=2.0).retry_after == 2.0
+
+
+def test_result_applied_ignores_non_dict_bodies():
+    assert result_applied([]) is False  # type: ignore[arg-type]
+    assert result_applied(["status"]) is False  # type: ignore[arg-type]
+    assert result_applied("APPLIED") is False  # type: ignore[arg-type]

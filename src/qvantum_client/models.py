@@ -57,7 +57,7 @@ def result_applied(result: dict[str, Any] | None) -> bool:
     the next poll.
     """
     return bool(
-        result
+        isinstance(result, dict)
         and (
             result.get("status") == SETTING_UPDATE_APPLIED
             or result.get("heatpump_status") == SETTING_UPDATE_APPLIED

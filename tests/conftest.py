@@ -14,7 +14,7 @@ def mock_session():
         resp.status = status
         resp.headers = headers or {}
         resp.ok = 200 <= status < 400
-        resp.json = AsyncMock(return_value=json_data or {})
+        resp.json = AsyncMock(return_value=json_data if json_data is not None else {})
 
         cm = Mock()
         cm.__aenter__ = AsyncMock(return_value=resp)
