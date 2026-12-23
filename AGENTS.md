@@ -7,9 +7,11 @@ backwards-compatible 0.x releases in mind when changing public APIs.
 
 ## Workflow
 
-- **Never push to `main`** — the only exception is the `release` job's
-  generated `docs/releases/` commit over the deploy key. Create a feature
-  branch from the latest `main`, commit conventionally (`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:`),
+- **Never push to `main`** — the only exceptions are the two automated
+  release commits: the `bump` job's `chore: bump version to <version>` and the
+  `release` job's generated `docs/releases/` commit, both over
+  `RELEASE_DEPLOY_KEY`. Create a feature branch from the latest `main`, commit
+  conventionally (`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:`),
   push the branch and open a pull request. The `main review` ruleset allows only
   squash merges and blocks a pull request until every review thread is resolved.
 - PR labels come from the title via the `PR title` / `PR labels` workflows
@@ -95,8 +97,9 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   re-uploading that second event).
   The generated notes are committed directly on `main` over the SSH deploy
   key (`RELEASE_DEPLOY_KEY`) so the link in the release body resolves
-  immediately; this generated docs commit is the only direct push to `main`
-  (rebased on `origin/main` before the push; no PR, no checks to dispatch).
+  immediately (rebased on `origin/main` before the push; no PR, no checks to
+  dispatch). Together with the `bump` job's version commit, these are the only
+  direct pushes to `main`.
 - The version tag is plain `v<version>` (the initial `lib-v0.1.2` tag predates
   dropping the `lib-` prefix); 0.1.0/0.1.1 were published from the integration
   repository.
