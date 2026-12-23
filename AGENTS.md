@@ -7,7 +7,10 @@ backwards-compatible 0.x releases in mind when changing public APIs.
 
 ## Workflow
 
-- **Never push to `main`.** Create a feature branch from the latest `main`, commit
+- **Never push to `main`** — the only exceptions are the two automated
+  release commits: the `bump` job's `chore: bump version to <version>` and the
+  `release` job's generated `docs/releases/` commit, both over
+  `RELEASE_DEPLOY_KEY`. Create a feature branch from the latest `main`, commit
   conventionally (`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:`),
   push the branch and open a pull request. The `main review` ruleset allows only
   squash merges and blocks a pull request until every review thread is resolved.
@@ -92,10 +95,11 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   when the key is absent or the API fails. It replaces a published draft's body
   (or creates the release after a manual tag push; a PyPI-exists check skips
   re-uploading that second event).
-  The notes are pushed to `release-notes/<tag>` and a PR is opened (never a
-  direct push to `main`); merge that docs PR after the release. The link in
-  the release body points at `docs/releases/<tag>.md` and resolves once that
-  PR is merged.
+  The generated notes are committed directly on `main` over the SSH deploy
+  key (`RELEASE_DEPLOY_KEY`) so the link in the release body resolves
+  immediately (rebased on `origin/main` before the push; no PR, no checks to
+  dispatch). Together with the `bump` job's version commit, these are the only
+  direct pushes to `main`.
 - The version tag is plain `v<version>` (the initial `lib-v0.1.2` tag predates
   dropping the `lib-` prefix); 0.1.0/0.1.1 were published from the integration
   repository.
