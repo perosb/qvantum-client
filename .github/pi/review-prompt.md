@@ -85,9 +85,9 @@ watch for:
   **automatically when a release is published** (`bump` job in
   `publish-lib.yml`, see `AGENTS.md` *Version bumps are automatic on release;
   the level is chosen from PR titles*): it derives the level from commit
-  subjects merged since the previous `v*` tag (any non-`ci`-scope `feat:`
-  commits via squash-merged PR title → minor, anything else → patch, and a
-  `ci`-only scope like `feat(ci):` counts as patch), commits
+  subjects merged since the previous `v*` tag (a squash-merged PR title
+  starting with `feat:` other than a `ci`-only scope like `feat(ci):` → minor,
+  anything else → patch), commits
   `chore: bump version to <X.Y.Z>` directly on `main` over `RELEASE_DEPLOY_KEY`
   and tags `v<version>` on that commit. Publishing the draft with an explicit
   `v<version>` tag overrides the derived level and still bumps `main` first.
@@ -95,8 +95,8 @@ watch for:
   that version is already tagged or on PyPI, and do not ask for a manual
   version-bump PR. Flag only wrong version handling in a PR: any PR edit to
   `__version__` (or to `pyproject.toml`'s `dynamic = ["version"]` wiring), or a
-  PR change that breaks the bump derivation (for example a `feat:` title on a
-  change that must ship in the patch line). The publish workflow refuses a
+  PR titled `feat:`/`feat(...)` for a change that must ship in the patch line,
+  which would make the release job derive a minor version). The publish workflow refuses a
   `v*` tag that does not equal `__version__` after the bump job has landed on
   `main`; a version already on PyPI is spent and must never be re-uploaded with
   different content. Never publish from a commit not reachable from `main`.
