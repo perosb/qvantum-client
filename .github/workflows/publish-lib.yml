@@ -154,6 +154,12 @@ jobs:
           if [ -z "$old_tag_sha" ]; then
             needs_tag=true
           elif [ "$old_tag_sha" != "$target_sha" ] && { [ "$bumped" = true ] || [ "$tag_version" != "$version" ]; }; then
+            # Never move a tag from an off-main commit onto main: that would
+            # launder a tag the publish job's reachability guard must refuse.
+            if ! git merge-base --is-ancestor "$old_tag_sha" "$target_sha"; then
+              echo "::error::refusing to move '$tag': $old_tag_sha is not reachable from main"
+              exit 1
+            fi
             needs_tag=true
           fi
           if [ "$needs_tag" = true ]; then
