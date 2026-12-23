@@ -96,8 +96,9 @@ watch for:
   version-bump PR. Flag only wrong version handling in a PR: any PR edit to
   `__version__` (or to `pyproject.toml`'s `dynamic = ["version"]` wiring), or a
   PR titled `feat:`/`feat(...)` for a change that must ship in the patch line,
-  which would make the release job derive a minor version). The publish workflow refuses a
-  `v*` tag that does not equal `__version__` after the bump job has landed on
+  which would make the release job derive a minor version. The publish
+  workflow refuses a `v*` tag that does not equal `__version__` after the bump
+  job has landed on
   `main`; a version already on PyPI is spent and must never be re-uploaded with
   different content. Never publish from a commit not reachable from `main`.
 - **Packaging/metadata mistakes.** Extras `cloud` (`aiohttp>=3.9`) and `modbus`
