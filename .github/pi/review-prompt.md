@@ -75,23 +75,31 @@ watch for:
   recorded beside the row — a constant that only holds on the author's pump is a
   bug for every other installation; ask what it does on a pump this author has
   never seen.
-- **Public API compatibility and versioning.** The package is 0.x with a manual
-  `__version__` in `src/qvantum_client/__init__.py` (`pyproject.toml` reads it
-  through `dynamic`). A breaking API change or new capability belongs with a
-  minor bump, a pure fix/docs/metadata change with a patch bump — this is the
-  release's bump class, **not** an instruction for a feature or fix PR to edit
-  `__version__`. Feature, fix, docs, test and refactor PRs **must leave
-  `__version__` unchanged**; the number is bumped in its own
-  `chore: bump version to <X.Y.Z>` PR once the changes to ship are merged (see
-  `AGENTS.md` *Version bumps are manual* and the 0.1.3 history: #1–#6 merged
-  without a version bump, then #7 bumped to 0.1.3 before tagging). Do **not**
-  report an unchanged `__version__` in a feature or fix PR, even when that
-  version is already tagged or on PyPI. Flag only wrong bumps: a `__version__`
-  edit outside a version-bump PR, a bump to an already-tagged/released version,
-  or a bump class inconsistent with a breaking change being shipped. The
-  publish workflow refuses a `v*` tag that does not equal `__version__`; a
-  version already on PyPI is spent and must never be re-uploaded with different
-  content. Never publish from a commit not reachable from `main`.
+- **Public API compatibility and versioning.** The package is 0.x with
+  `__version__` in `src/qvantum_client/__init__.py` as the single source
+  (`pyproject.toml` reads it through `dynamic`). A breaking API change or new
+  capability belongs with a minor bump, a pure fix/docs/metadata change with a
+  patch bump — this is the release's bump class, **not** an instruction for a
+  PR to edit `__version__`. Every pull request (feature, fix, docs, test,
+  refactor and ci) **must leave `__version__` unchanged**. The version is bumped
+  **automatically when a release is published** (`bump` job in
+  `publish-lib.yml`, see `AGENTS.md` *Version bumps are automatic on release;
+  the level is chosen from PR titles*): it derives the level from commit
+  subjects merged since the previous `v*` tag (any non-`ci`-scope `feat:`
+  commits via squash-merged PR title → minor, anything else → patch, and a
+  `ci`-only scope like `feat(ci):` counts as patch), commits
+  `chore: bump version to <X.Y.Z>` directly on `main` over `RELEASE_DEPLOY_KEY`
+  and tags `v<version>` on that commit. Publishing the draft with an explicit
+  `v<version>` tag overrides the derived level and still bumps `main` first.
+  Do **not** report an unchanged `__version__` in a pull request, even when
+  that version is already tagged or on PyPI, and do not ask for a manual
+  version-bump PR. Flag only wrong version handling in a PR: any PR edit to
+  `__version__` (or to `pyproject.toml`'s `dynamic = ["version"]` wiring), or a
+  PR change that breaks the bump derivation (for example a `feat:` title on a
+  change that must ship in the patch line). The publish workflow refuses a
+  `v*` tag that does not equal `__version__` after the bump job has landed on
+  `main`; a version already on PyPI is spent and must never be re-uploaded with
+  different content. Never publish from a commit not reachable from `main`.
 - **Packaging/metadata mistakes.** Extras `cloud` (`aiohttp>=3.9`) and `modbus`
   (`modbus-connection>=4.10.0,<5.0.0`) carry the transports and the base package
   has zero third-party imports; the wheel must carry `py.typed` and no tests or
