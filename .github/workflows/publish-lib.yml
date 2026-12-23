@@ -6,8 +6,11 @@ name: Publish qvantum-client
 # `v*` tag (any `feat:` PR bumps minor, except a `ci`-only scope which is
 # tooling, else patch); editing the draft's tag to
 # an explicit `v<version>` overrides the derivation. The bump job lands
-# `__version__` on main first and retargets/creates the version tag, then the
-# release job writes docs/releases/<tag>.md and the GitHub Release body.
+# `__version__` on main first, retargets/creates the version tag, renames the
+# release off `next`, and dispatches a fresh run on main (the `pypi`
+# environment allows only `main` and `v*` tags, never `next`). The publish job
+# uploads and the release job writes docs/releases/<tag>.md and the GitHub
+# Release body.
 #
 # One-time setup on PyPI: this project's trusted publisher must name this
 # repository, the workflow file `publish-lib.yml` and the environment `pypi`.
@@ -46,8 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # force-update the tag over the workflow token
+      actions: write # dispatch the publish run after renaming off `next`
     outputs:
       tag: ${{ steps.bump.outputs.tag }}
+      dispatch: ${{ steps.bump.outputs.dispatch }}
     steps:
       - name: Resolve the release tag
         id: tag
@@ -176,6 +181,7 @@ jobs:
             fi
           fi
 
+          dispatch=false
           if [ "$RAW_TAG" = "next" ]; then
             # The published Release Drafter draft still carries the placeholder
             # tag: move it to the derived version tag and drop `next`.
@@ -184,12 +190,19 @@ jobs:
               git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
                 push "$remote" ":refs/tags/next"
             fi
+            # The pypi environment allows only main and v* tag refs, so this
+            # run's `next` ref can never deploy. Dispatch a fresh run on main
+            # that checks out the version tag; skip publish/release here.
+            gh workflow run publish-lib.yml --ref main -f "tag=$tag"
+            dispatch=true
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "dispatch=$dispatch" >> "$GITHUB_OUTPUT"
           echo "$tag -> $target_sha"
 
   publish:
     needs: bump
+    if: needs.bump.outputs.dispatch != 'true'
     runs-on: ubuntu-latest
 
     environment:
