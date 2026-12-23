@@ -47,8 +47,10 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   `ruff==0.17.6`. Run `uv run --with ruff==0.17.6 ruff check --fix` locally.
 - **Version bumps are manual.** `__version__` in
   `src/qvantum_client/__init__.py` is the single source (`pyproject.toml` reads
-  it through `dynamic`). Bump it in a PR, merge, then tag `v<version>` on the
-  merged `main` commit. `publish-lib.yml` refuses any tag not reachable from
+  it through `dynamic`). Feature, fix, docs, test and refactor PRs leave
+  `__version__` unchanged. Once the changes to ship are on `main`, bump it in
+  its own `chore: bump version to <X.Y.Z>` PR, merge, then tag `v<version>` on
+  the merged `main` commit. `publish-lib.yml` refuses any tag not reachable from
   `main` and any tag that does not equal `__version__`. While the major is 0:
   a backwards-incompatible API change or a new backwards-compatible capability
   bumps minor (`0.1.0` → `0.2.0`); a bug fix, docs or metadata-only change with
