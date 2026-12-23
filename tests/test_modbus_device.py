@@ -647,6 +647,16 @@ class TestPayloadAdapter:
         assert payload["metrics"]["use_adaptive"] is True
         assert payload["metrics"]["smart_sh_mode"] == 1
 
+    def test_powertotal_does_not_depend_on_enabled_metrics(self):
+        """Disabling compressor_power or a relay sensor must not change powertotal."""
+        payload = build_metrics_payload(
+            "dev",
+            {"picpin_relay_heat_l1": 1, "compressor_power": 100},
+            enabled_metrics=["bt1"],
+        )
+        assert payload["metrics"]["powertotal"] == 2260.0
+        assert "compressor_power" not in payload["metrics"]
+
     def test_filters_to_enabled_metrics_before_derivation(self):
         payload = build_metrics_payload(
             "dev",
