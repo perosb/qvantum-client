@@ -181,7 +181,10 @@ class QvantumCloudClient:
         ``close()`` waits for these to drain before closing an owned
         session. The closed check and the increment are one synchronous
         step, so a request either is counted by ``close()`` or is rejected
-        instead of touching a session that is closing.
+        instead of touching a session that is closing. Connection failures
+        and timeouts from ``aiohttp`` are mapped to ``TransportError`` so
+        no transport-specific exception crosses the client boundary;
+        ``CancelledError`` propagates untouched.
         """
         if self._closed:
             raise TransportError(None, "Cloud client is closed")
@@ -190,6 +193,8 @@ class QvantumCloudClient:
         try:
             async with request as response:
                 yield response
+        except (TimeoutError, aiohttp.ClientError) as err:
+            raise TransportError(None, f"HTTP request failed: {err}") from err
         finally:
             self._inflight_requests -= 1
             if not self._inflight_requests:
@@ -436,19 +441,6 @@ class QvantumCloudClient:
                     getattr(err, "retry_after", None),
                 )
                 raise
-            except (TimeoutError, aiohttp.ClientError) as err:
-                # Connection-level failures must be typed and cached too, or
-                # every waiter retries the network in the flaky cases the
-                # cooldown targets.
-                failure = TransportError(None, f"Authentication request failed: {err}")
-                self._auth_failure = (
-                    time.monotonic(),
-                    type(failure),
-                    failure.status,
-                    failure.message,
-                    None,
-                )
-                raise failure from err
             self._auth_failure = None
 
     def _raise_recent_auth_failure(self) -> None:

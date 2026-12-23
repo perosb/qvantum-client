@@ -6,11 +6,13 @@ wire shapes), the error/304 branches of the remaining reads, and the
 access-grant flow behind ``elevate_access``.
 """
 
+import asyncio
 import time
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from unittest.mock import AsyncMock, Mock
 
+import aiohttp
 import pytest
 
 from qvantum_client.cloud import QvantumCloudClient
@@ -692,3 +694,48 @@ async def test_get_metrics_aliases_extra_values_and_keeps_them_in_payload(mock_s
     result = await client.get_metrics("dev1", ["bt1"])
     assert result["metrics"]["min_heating_supply"] == 20
     assert result["metrics"]["bt1"] == 2.5
+
+
+# --- Transport-level failures on data paths ----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("call", "method", "error"),
+    [
+        ("read_metrics", "get", aiohttp.ClientConnectionError("connection refused")),
+        ("read_settings", "get", TimeoutError()),
+        ("write", "post", aiohttp.ClientConnectionError("connection refused")),
+        ("write", "post", TimeoutError()),
+    ],
+)
+@pytest.mark.asyncio
+async def test_data_requests_map_client_and_timeout_errors_to_transport_error(
+    mock_session, call, method, error
+):
+    """Connection resets and timeouts on data paths raise TransportError, not aiohttp errors."""
+    client = _client(mock_session)
+    cm, _ = _ok(mock_session, status=200, json_data={})
+    cm.__aenter__ = AsyncMock(side_effect=error)
+
+    with pytest.raises(TransportError, match="HTTP request failed") as excinfo:
+        if call == "read_metrics":
+            await client.get_metrics("dev1", ["bt1"])
+        elif call == "read_settings":
+            await client.get_settings("dev1")
+        else:
+            await client.update_setting("dev1", "some_setting", 1)
+
+    assert isinstance(excinfo.value.__cause__, type(error))
+    assert client._inflight_requests == 0
+
+
+@pytest.mark.asyncio
+async def test_data_requests_propagate_cancellation(mock_session):
+    client = _client(mock_session)
+    cm, _ = _ok(mock_session, status=200, json_data={})
+    cm.__aenter__ = AsyncMock(side_effect=asyncio.CancelledError())
+
+    with pytest.raises(asyncio.CancelledError):
+        await client.get_settings("dev1")
+
+    assert client._inflight_requests == 0

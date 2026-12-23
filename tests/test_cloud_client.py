@@ -627,9 +627,9 @@ async def test_connection_error_during_sign_in_is_cached(mock_session):
         "test@example.com", "password", "test-agent", session=mock_session
     )
 
-    with pytest.raises(TransportError, match="Authentication request failed"):
+    with pytest.raises(TransportError, match="HTTP request failed"):
         await client._ensure_valid_token()
-    with pytest.raises(TransportError, match="Authentication request failed"):
+    with pytest.raises(TransportError, match="HTTP request failed"):
         await client._ensure_valid_token()
     mock_session.post.assert_called_once()
 
