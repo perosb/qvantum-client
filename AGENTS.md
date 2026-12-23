@@ -56,10 +56,13 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   counts as patch, the same rule `pr-labels.yml` applies — commits `chore: bump version to <X.Y.Z>` on
   `main` over the SSH deploy key (`RELEASE_DEPLOY_KEY`, bypass actor in the
   `main review` ruleset), creates tag `v<version>` on that commit and renames
-  the release from `next` to the version tag. Editing the draft's tag to an
-  explicit `v<version>` overrides the derivation (the tag must be greater than
-  the current `__version__`); pushing a `v*` tag or **Run workflow** with an
-  existing tag also bumps `main` if it still carries the previous version.
+  the release from `next` to the version tag, then dispatches a `workflow_dispatch`
+  run on `main` for that tag (the `pypi` environment allows only `main` and
+  `v*` tags, not `next`; the `next`-ref run skips publish/release). Editing the
+  draft's tag to an explicit `v<version>` overrides the derivation (the tag
+  must be greater than the current `__version__`); pushing a `v*` tag or
+  **Run workflow** with an existing tag also bumps `main` if it still carries
+  the previous version.
   `publish-lib.yml` refuses any tag not reachable from `main` and any tag that
   does not equal `__version__`. While the major is 0: a backwards-incompatible
   API change or a new backwards-compatible capability bumps minor; a bug fix,
