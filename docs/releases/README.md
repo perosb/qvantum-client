@@ -6,4 +6,5 @@ link added to the GitHub release body.
 
 | Version | Released | Highlights |
 | --- | --- | --- |
+| [v0.2.0](v0.2.0.md) | 2026-12-23 | More consistent cloud errors |
 | [v0.1.3](v0.1.3.md) | 2026-12-18 | Maintenance |
