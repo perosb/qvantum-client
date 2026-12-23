@@ -992,6 +992,8 @@ class QvantumCloudClient:
                 data = await self._decode_object(response)
                 _LOGGER.debug("Response received %s: %s", response.status, data)
                 return data
+            if response.status in (401, 429):
+                await self._handle_response(response)
             _LOGGER.error(
                 "Failed to generate access code for device %s, status: %s",
                 device_id,
@@ -1014,6 +1016,8 @@ class QvantumCloudClient:
                 data = await self._decode_json(response)
                 _LOGGER.debug("Response received %s: %s", response.status, data)
                 return True
+            if response.status in (401, 429):
+                await self._handle_response(response)
             _LOGGER.error(
                 "Failed to claim grant for device %s, status: %s",
                 device_id,
@@ -1029,6 +1033,8 @@ class QvantumCloudClient:
                 **self._http_kwargs(),
             )
         ) as response:
+            if response.status in (401, 429):
+                await self._handle_response(response)
             if response.ok:
                 _LOGGER.debug("Access approved for device %s.", device_id)
             else:
@@ -1065,6 +1071,12 @@ class QvantumCloudClient:
         return expires_at_dt < datetime.now(UTC) + timedelta(days=1)
 
     async def elevate_access(self, device_id: str) -> dict[str, Any] | None:
+        """Elevate write access via the cloud access-grant flow.
+
+        Returns ``None`` when a step is refused (for example HTTP 403), and
+        propagates ``AuthError`` (401) and ``RateLimitError`` (429, with any
+        ``Retry-After`` hint) so callers can re-authenticate or back off.
+        """
         data = await self.get_access_level(device_id)
         if self._has_sufficient_access(data):
             return data
