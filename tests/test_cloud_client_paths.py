@@ -812,3 +812,80 @@ async def test_firebase_error_message_still_reads_non_object_body(mock_session):
     mock_session.post.return_value = cm
     with pytest.raises(AuthError):
         await client.authenticate()
+
+
+# --- Grant steps classify 401 and 429 ------------------------------------------
+
+
+@pytest.mark.parametrize("step", ["generate_code", "claim_grant", "approve_access"])
+@pytest.mark.asyncio
+async def test_grant_steps_raise_rate_limit_on_429(mock_session, step):
+    client = _client(mock_session)
+    _ok(mock_session, status=429, json_data={}, headers={"Retry-After": "15"})
+
+    with pytest.raises(RateLimitError) as excinfo:
+        if step == "generate_code":
+            await client._generate_code("dev1")
+        elif step == "claim_grant":
+            await client._claim_grant("dev1", "abc")
+        else:
+            await client._approve_access("dev1", "abc")
+
+    assert excinfo.value.status == 429
+    assert excinfo.value.retry_after == 15.0
+
+
+@pytest.mark.parametrize("step", ["generate_code", "claim_grant", "approve_access"])
+@pytest.mark.asyncio
+async def test_grant_steps_raise_auth_error_and_clear_token_on_401(mock_session, step):
+    client = _client(mock_session)
+    _ok(mock_session, status=401, json_data={})
+
+    with pytest.raises(AuthError) as excinfo:
+        if step == "generate_code":
+            await client._generate_code("dev1")
+        elif step == "claim_grant":
+            await client._claim_grant("dev1", "abc")
+        else:
+            await client._approve_access("dev1", "abc")
+
+    assert excinfo.value.status == 401
+    assert client._token is None
+
+
+@pytest.mark.asyncio
+async def test_elevate_access_propagates_grant_rate_limit(mock_session):
+    """A 429 partway through elevate_access stops the flow instead of returning None."""
+    client = _client(mock_session)
+    level_cm, _ = mock_session.make_cm_response(
+        status=200, json_data={"writeAccessLevel": 0}
+    )
+    code_cm, _ = mock_session.make_cm_response(
+        status=200, json_data={"accessCode": "abc"}
+    )
+    limit_cm, _ = mock_session.make_cm_response(
+        status=429, json_data={}, headers={"Retry-After": "7"}
+    )
+    mock_session.get.return_value = level_cm
+    mock_session.post.side_effect = [code_cm, limit_cm]
+
+    with pytest.raises(RateLimitError) as excinfo:
+        await client.elevate_access("dev1")
+
+    assert excinfo.value.retry_after == 7.0
+    assert mock_session.post.call_count == 2
+
+
+@pytest.mark.parametrize("step", ["generate_code", "claim_grant", "approve_access"])
+@pytest.mark.asyncio
+async def test_grant_steps_keep_soft_return_on_403(mock_session, step):
+    client = _client(mock_session)
+    _ok(mock_session, status=403, json_data={})
+
+    if step == "generate_code":
+        assert await client._generate_code("dev1") is None
+    elif step == "claim_grant":
+        assert await client._claim_grant("dev1", "abc") is False
+    else:
+        assert await client._approve_access("dev1", "abc") is False
+    assert client._token is not None
