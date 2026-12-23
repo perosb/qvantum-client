@@ -324,7 +324,7 @@ class QvantumCloudClient:
         """Monotonic expiry deadline from an ``expiresIn``/``expires_in`` field."""
         try:
             seconds = int(expires_in)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             seconds = DEFAULT_TOKEN_EXPIRY_SECONDS
         return time.monotonic() + seconds - DEFAULT_TOKEN_BUFFER_SECONDS
 

@@ -938,7 +938,7 @@ async def test_authenticate_200_non_object_body_raises_transport_error(mock_sess
         await client.authenticate()
 
 
-@pytest.mark.parametrize("expires_in", [None, "not-a-number"])
+@pytest.mark.parametrize("expires_in", [None, "not-a-number", float("inf")])
 @pytest.mark.asyncio
 async def test_authenticate_invalid_expires_in_uses_default_expiry(mock_session, expires_in):
     cm, _ = mock_session.make_cm_response(
