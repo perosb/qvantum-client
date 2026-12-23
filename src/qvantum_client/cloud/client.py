@@ -319,12 +319,22 @@ class QvantumCloudClient:
                     return message
         return default
 
+    @staticmethod
+    def _token_expiry_deadline(expires_in: Any) -> float:
+        """Monotonic expiry deadline from an ``expiresIn``/``expires_in`` field."""
+        try:
+            seconds = int(expires_in)
+        except (TypeError, ValueError, OverflowError):
+            seconds = DEFAULT_TOKEN_EXPIRY_SECONDS
+        return time.monotonic() + seconds - DEFAULT_TOKEN_BUFFER_SECONDS
+
     async def authenticate(self) -> bool:
         """Sign in with email/password and store tokens.
 
-        A rejected sign-in is an ``AuthError``, throttling a
-        ``RateLimitError``, and a server-side failure a ``TransportError`` so
-        a transient outage does not send Home Assistant into reauth.
+        A rejected sign-in (or a 200 body without an idToken) is an ``AuthError``,
+        throttling a ``RateLimitError``, and a server-side or malformed-response
+        failure a ``TransportError`` so a transient outage does not send Home
+        Assistant into reauth.
         """
         self._ensure_open()
         payload = {
@@ -341,17 +351,18 @@ class QvantumCloudClient:
         ) as response:
             match response.status:
                 case 200:
+                    auth_data = await self._decode_object(response)
+                    token = auth_data.get("idToken")
+                    if not token:
+                        raise AuthError(
+                            response.status,
+                            "Authentication response carried no idToken",
+                        )
                     _LOGGER.debug("Authentication successful: %s", response.status)
-                    auth_data = await self._decode_json(response)
-                    self._token = auth_data.get("idToken")
+                    self._token = token
                     self._refreshtoken = auth_data.get("refreshToken")
-                    expires_in = auth_data.get(
-                        "expiresIn", DEFAULT_TOKEN_EXPIRY_SECONDS
-                    )
-                    self._token_expiry = (
-                        time.monotonic()
-                        + int(expires_in)
-                        - DEFAULT_TOKEN_BUFFER_SECONDS
+                    self._token_expiry = self._token_expiry_deadline(
+                        auth_data.get("expiresIn", DEFAULT_TOKEN_EXPIRY_SECONDS)
                     )
                     return True
                 case 429:
@@ -390,16 +401,11 @@ class QvantumCloudClient:
             match response.status:
                 case 200:
                     _LOGGER.debug("Token refreshed successfully: %s", response.status)
-                    auth_data = await self._decode_json(response)
+                    auth_data = await self._decode_object(response)
                     self._token = auth_data.get("access_token")
                     self._refreshtoken = auth_data.get("refresh_token")
-                    expires_in = auth_data.get(
-                        "expires_in", DEFAULT_TOKEN_EXPIRY_SECONDS
-                    )
-                    self._token_expiry = (
-                        time.monotonic()
-                        + int(expires_in)
-                        - DEFAULT_TOKEN_BUFFER_SECONDS
+                    self._token_expiry = self._token_expiry_deadline(
+                        auth_data.get("expires_in", DEFAULT_TOKEN_EXPIRY_SECONDS)
                     )
                 case 429:
                     # Throttling must not fall through to a full sign-in.
