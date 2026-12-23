@@ -78,10 +78,20 @@ watch for:
 - **Public API compatibility and versioning.** The package is 0.x with a manual
   `__version__` in `src/qvantum_client/__init__.py` (`pyproject.toml` reads it
   through `dynamic`). A breaking API change or new capability belongs with a
-  minor bump, a pure fix/docs/metadata change with a patch bump. The publish
-  workflow refuses a `v*` tag that does not equal `__version__`; a version
-  already on PyPI is spent and must never be re-uploaded with different content.
-  Never publish from a commit not reachable from `main`.
+  minor bump, a pure fix/docs/metadata change with a patch bump — this is the
+  release's bump class, **not** an instruction for a feature or fix PR to edit
+  `__version__`. Feature, fix, docs, test and refactor PRs **must leave
+  `__version__` unchanged**; the number is bumped in its own
+  `chore: bump version to <X.Y.Z>` PR once the changes to ship are merged (see
+  `AGENTS.md` *Version bumps are manual* and the 0.1.3 history: #1–#6 merged
+  without a version bump, then #7 bumped to 0.1.3 before tagging). Do **not**
+  report an unchanged `__version__` in a feature or fix PR, even when that
+  version is already tagged or on PyPI. Flag only wrong bumps: a `__version__`
+  edit outside a version-bump PR, a bump to an already-tagged/released version,
+  or a bump class inconsistent with a breaking change being shipped. The
+  publish workflow refuses a `v*` tag that does not equal `__version__`; a
+  version already on PyPI is spent and must never be re-uploaded with different
+  content. Never publish from a commit not reachable from `main`.
 - **Packaging/metadata mistakes.** Extras `cloud` (`aiohttp>=3.9`) and `modbus`
   (`modbus-connection>=4.10.0,<5.0.0`) carry the transports and the base package
   has zero third-party imports; the wheel must carry `py.typed` and no tests or
