@@ -52,7 +52,8 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   the Release Drafter draft **as-is** (placeholder tag `next`): the `bump` job
   in `publish-lib.yml` derives the next version from the merged PR titles since
   the previous `v*` tag — any `feat:` PR bumps minor (`0.1.3` → `0.2.0`), else
-  patch (`0.1.3` → `0.1.4`) — commits `chore: bump version to <X.Y.Z>` on
+  patch (`0.1.3` → `0.1.4`); a `ci`-only scope (`feat(ci):`) is tooling and
+  counts as patch, the same rule `pr-labels.yml` applies — commits `chore: bump version to <X.Y.Z>` on
   `main` over the SSH deploy key (`RELEASE_DEPLOY_KEY`, bypass actor in the
   `main review` ruleset), creates tag `v<version>` on that commit and renames
   the release from `next` to the version tag. Editing the draft's tag to an

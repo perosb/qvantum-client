@@ -80,6 +80,9 @@ def test_next_version_bumps_patch_without_a_feat_title(bump):
         "feature: not a conventional feat",
         "fix: mention feat: in the body",
         "refactor: feat: nested after type",
+        "feat(ci): tooling only, chore per pr-labels.yml (#606)",
+        "feat(ci)!: tooling only with breaking mark (#607)",
+        "feat(ci, ci): ci scope list only (#608)",
     ]
     assert bump.next_version("0.1.3", subjects) == "0.1.4"
     assert bump.next_version("0.1.3", []) == "0.1.4"

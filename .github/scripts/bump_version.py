@@ -18,7 +18,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 ASSIGNMENT = re.compile(r'^__version__ = "([^"]*)"$', re.MULTILINE)
-FEAT_SUBJECT = re.compile(r"^feat(?:\([^)]*\))?!?:")
+FEAT_SUBJECT = re.compile(r"^feat(?:\(([^)]*)\))?!?:", re.IGNORECASE)
 
 
 def parse_version(text: str) -> tuple[int, ...]:
@@ -36,6 +36,24 @@ def read_version(source: str) -> str:
     return matches[0]
 
 
+def is_feature_subject(subject: str) -> bool:
+    """Whether a PR title counts as a feature for the bump level.
+
+    Mirrors ``pr-labels.yml``: a ``ci``-only scope is tooling, not product, so
+    ``feat(ci): ...`` is a chore; a mixed scope that also names a product area
+    (``feat(ci,modbus): ...``) keeps its type.
+    """
+    match = FEAT_SUBJECT.match(subject.strip())
+    if not match:
+        return False
+    scopes = [
+        scope.strip().lower()
+        for scope in (match.group(1) or "").split(",")
+        if scope.strip()
+    ]
+    return not (scopes and all(scope == "ci" for scope in scopes))
+
+
 def next_version(current: str, subjects: Iterable[str]) -> str:
     """Derive the next 0.x version from merged PR subjects since the last tag."""
     parts = list(parse_version(current))
@@ -43,7 +61,7 @@ def next_version(current: str, subjects: Iterable[str]) -> str:
         parts.append(0)
     if len(parts) != 3:
         raise ValueError(f"expected major.minor or major.minor.patch, got {current!r}")
-    if any(FEAT_SUBJECT.match(subject.strip()) for subject in subjects):
+    if any(is_feature_subject(subject) for subject in subjects):
         return f"{parts[0]}.{parts[1] + 1}.0"
     return f"{parts[0]}.{parts[1]}.{parts[2] + 1}"
 
