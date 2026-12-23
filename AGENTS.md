@@ -45,16 +45,27 @@ backwards-compatible 0.x releases in mind when changing public APIs.
 - **Tests** run without Home Assistant (`pytest tests`); coverage floor 92 %
   (`--cov=qvantum_client` in `pyproject.toml`), Python 3.13 and 3.14 in CI,
   `ruff==0.17.6`. Run `uv run --with ruff==0.17.6 ruff check --fix` locally.
-- **Version bumps are manual.** `__version__` in
-  `src/qvantum_client/__init__.py` is the single source (`pyproject.toml` reads
-  it through `dynamic`). Feature, fix, docs, test and refactor PRs leave
-  `__version__` unchanged. Once the changes to ship are on `main`, bump it in
-  its own `chore: bump version to <X.Y.Z>` PR, merge, then tag `v<version>` on
-  the merged `main` commit. `publish-lib.yml` refuses any tag not reachable from
-  `main` and any tag that does not equal `__version__`. While the major is 0:
-  a backwards-incompatible API change or a new backwards-compatible capability
-  bumps minor (`0.1.0` → `0.2.0`); a bug fix, docs or metadata-only change with
-  no API change bumps patch (`0.1.0` → `0.1.1`).
+- **Version bumps are automatic on release; the level is chosen from PR
+  titles.** `__version__` in `src/qvantum_client/__init__.py` is the single
+  source (`pyproject.toml` reads it through `dynamic`). Feature, fix, docs, test
+  and refactor PRs leave `__version__` unchanged. Cut a release by publishing
+  the Release Drafter draft **as-is** (placeholder tag `next`): the `bump` job
+  in `publish-lib.yml` derives the next version from the merged PR titles since
+  the previous `v*` tag — any `feat:` PR bumps minor (`0.1.3` → `0.2.0`), else
+  patch (`0.1.3` → `0.1.4`); a `ci`-only scope (`feat(ci):`) is tooling and
+  counts as patch, the same rule `pr-labels.yml` applies — commits `chore: bump version to <X.Y.Z>` on
+  `main` over the SSH deploy key (`RELEASE_DEPLOY_KEY`, bypass actor in the
+  `main review` ruleset), creates tag `v<version>` on that commit and renames
+  the release from `next` to the version tag. Editing the draft's tag to an
+  explicit `v<version>` overrides the derivation (the tag must be greater than
+  the current `__version__`); pushing a `v*` tag or **Run workflow** with an
+  existing tag also bumps `main` if it still carries the previous version.
+  `publish-lib.yml` refuses any tag not reachable from `main` and any tag that
+  does not equal `__version__`. While the major is 0: a backwards-incompatible
+  API change or a new backwards-compatible capability bumps minor; a bug fix,
+  docs or metadata-only change with no API change bumps patch. The derived
+  level is only a heuristic (a `feat:` PR is not always new public API) — set
+  the explicit tag when that matters.
 - **Releases go through PyPI trusted publishing.** The `pypi` environment
   requires a reviewer; no long-lived PyPI token exists in the repository. A
   version already on PyPI is spent — bump instead of re-uploading. The optional
@@ -66,9 +77,10 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   + `.github/release-drafter.yml`): the **Next release** draft (placeholder tag
   `next`) is updated on every push to `main` with the merged PRs since the last
   published release, grouped by the `bug`/`enhancement`/`chore` labels. Cut a
-  release by editing the draft's tag to `v<version>` and publishing it (or push
-  the tag / **Run workflow** with the tag as a retry); publishing fires
-  `publish-lib.yml` on `release: published`.
+  release by publishing the draft as-is (the `next` tag is derived to
+  `v<version>` by the `bump` job), or edit the draft's tag to an explicit
+  `v<version>` before publishing; publishing fires `publish-lib.yml` on
+  `release: published`.
 - **GitHub Releases are updated after the upload succeeds** (`release` job): it
   writes `docs/releases/<tag>.md` and the release body with the integration's
   format (a `Highlights:` overview, themed sections or New features/Bug fixes,

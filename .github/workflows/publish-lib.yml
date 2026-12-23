@@ -1,8 +1,13 @@
 name: Publish qvantum-client
 
-# Publishes the library to PyPI when a `v*` tag is pushed or the Release Drafter
-# draft is published (a release event with a `v<version>` tag). The release job
-# writes docs/releases/<tag>.md and creates or updates the GitHub Release body.
+# Publishes the library to PyPI when a `v*` tag is pushed or a release is
+# published. A release published with the Release Drafter placeholder tag
+# `next` derives its version from the merged PR titles since the previous
+# `v*` tag (any `feat:` PR bumps minor, except a `ci`-only scope which is
+# tooling, else patch); editing the draft's tag to
+# an explicit `v<version>` overrides the derivation. The bump job lands
+# `__version__` on main first and retargets/creates the version tag, then the
+# release job writes docs/releases/<tag>.md and the GitHub Release body.
 #
 # One-time setup on PyPI: this project's trusted publisher must name this
 # repository, the workflow file `publish-lib.yml` and the environment `pypi`.
@@ -22,9 +27,171 @@ on:
 permissions:
   contents: read
 
+# Serialize runs for one tag: moving the tag fires a fresh push event, and the
+# second run must see the first run's upload (PyPI-exists check) rather than
+# race it.
+concurrency:
+  group: publish-lib-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
-  publish:
+  bump:
+    # A release is published on main, whose __version__ is still the previous
+    # release. Land the bump commit first (SSH deploy key, bypassing the main
+    # ruleset), then retarget the version tag to it so the publish job's
+    # tag == __version__ check holds. Publishing the Release Drafter draft with
+    # its placeholder `next` tag derives the version from the PR titles and
+    # renames the release/tag to v<version> here. A tag already pointing at
+    # the matching version (after a manual bump) is left where it is.
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # force-update the tag over the workflow token
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
+    steps:
+      - name: Resolve the release tag
+        id: tag
+        env:
+          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$TAG" = "next" ]; then
+            if [ "$EVENT" != "release" ]; then
+              echo "::error::'next' is the Release Drafter placeholder and only valid on a published release"
+              exit 1
+            fi
+          elif [[ ! "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error::refusing '$TAG': expected a tag like v1.2.3 (or next on a release)"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Set up SSH deploy key
+        uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+
+      - name: Bump version on main and retarget the tag
+        id: bump
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RAW_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          source=src/qvantum_client/__init__.py
+
+          mkdir -p ~/.ssh
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main --tags
+          main_sha=$(git rev-parse origin/main)
+          git show "origin/main:$source" > "$RUNNER_TEMP/main_init.py"
+          main_version=$(python3 .github/scripts/bump_version.py read "$RUNNER_TEMP/main_init.py")
+
+          if [ "$RAW_TAG" = "next" ]; then
+            # Derive from merged PR titles since the previous release tag: any
+            # feat: PR bumps minor (0.1.3 -> 0.2.0), anything else patch. A
+            # ci-only scope (feat(ci):) is tooling and counts as patch, the
+            # same rule pr-labels.yml applies.
+            previous=$(git tag -l 'v[0-9]*' --merged origin/main --sort=-v:refname | head -n 1)
+            if [ -n "$previous" ]; then
+              range="$previous..origin/main"
+            else
+              range="origin/main"
+            fi
+            git log --format=%s "$range" > "$RUNNER_TEMP/subjects.txt"
+            version=$(python3 .github/scripts/bump_version.py next "$main_version" < "$RUNNER_TEMP/subjects.txt")
+            tag="v$version"
+          else
+            tag="$RAW_TAG"
+            version="${tag#v}"
+          fi
+
+          old_tag_sha=""
+          tag_version=""
+          if git rev-parse --verify --quiet "refs/tags/$tag^{commit}" >/dev/null; then
+            old_tag_sha=$(git rev-parse "refs/tags/$tag^{commit}")
+            git show "$old_tag_sha:$source" > "$RUNNER_TEMP/tag_init.py"
+            tag_version=$(python3 .github/scripts/bump_version.py read "$RUNNER_TEMP/tag_init.py")
+          fi
+
+          target_sha=$main_sha
+          bumped=false
+          if [ "$main_version" != "$version" ]; then
+            git checkout -B release-bump origin/main
+            python3 .github/scripts/bump_version.py bump "$source" "$version"
+            git add "$source"
+            git commit -m "chore: bump version to $version"
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort
+              echo "::error::main moved during the bump; rerun the workflow"
+              exit 1
+            fi
+            git remote set-url origin "git@github.com:${GITHUB_REPOSITORY}.git"
+            git push origin HEAD:main
+            target_sha=$(git rev-parse HEAD)
+            bumped=true
+          fi
+
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          remote="https://github.com/${GITHUB_REPOSITORY}.git"
+
+          needs_tag=false
+          if [ -z "$old_tag_sha" ]; then
+            needs_tag=true
+          elif [ "$old_tag_sha" != "$target_sha" ] && { [ "$bumped" = true ] || [ "$tag_version" != "$version" ]; }; then
+            # Never move a tag from an off-main commit onto main: that would
+            # launder a tag the publish job's reachability guard must refuse.
+            if ! git merge-base --is-ancestor "$old_tag_sha" "$target_sha"; then
+              echo "::error::refusing to move '$tag': $old_tag_sha is not reachable from main"
+              exit 1
+            fi
+            needs_tag=true
+          fi
+          if [ "$needs_tag" = true ]; then
+            git tag -f "$tag" "$target_sha"
+            # Pushed with the workflow token so the tag update does not fire a
+            # second push-tag run; the bump commit above goes over SSH.
+            if [ -z "$old_tag_sha" ]; then
+              git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+                push "$remote" "refs/tags/$tag"
+            else
+              git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+                push --force-with-lease="refs/tags/$tag:$old_tag_sha" \
+                "$remote" "refs/tags/$tag"
+            fi
+          fi
+
+          if [ "$RAW_TAG" = "next" ]; then
+            # The published Release Drafter draft still carries the placeholder
+            # tag: move it to the derived version tag and drop `next`.
+            gh release edit next --tag "$tag"
+            if git ls-remote --exit-code --tags "$remote" refs/tags/next >/dev/null 2>&1; then
+              git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+                push "$remote" ":refs/tags/next"
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "$tag -> $target_sha"
+
+  publish:
+    needs: bump
+    runs-on: ubuntu-latest
+
     environment:
       name: pypi
       url: https://pypi.org/p/qvantum-client
@@ -35,7 +202,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+          ref: ${{ needs.bump.outputs.tag }}
 
       - name: Only tags reachable from main are published
         # HEAD is the checked-out ref in both trigger modes. On workflow_dispatch
@@ -54,7 +221,7 @@ jobs:
 
       - name: Tag matches the package version
         env:
-          REF_NAME: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+          REF_NAME: ${{ needs.bump.outputs.tag }}
         run: |
           python - <<'PY'
           import os, pathlib, re
@@ -74,7 +241,7 @@ jobs:
         # the tag it just created; that second run must not re-upload.
         id: pypi
         env:
-          REF_NAME: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+          REF_NAME: ${{ needs.bump.outputs.tag }}
         run: |
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os, urllib.request
@@ -116,7 +283,7 @@ jobs:
     # creates the release or replaces a published draft's body with it. Write
     # user-facing PR titles and ## Summary sections — they are the release-note
     # input.
-    needs: publish
+    needs: [bump, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -136,7 +303,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+          TAG: ${{ needs.bump.outputs.tag }}
         run: |
           python .github/scripts/generate_release_changelog.py \
             --repo "$GITHUB_REPOSITORY" \
@@ -165,7 +332,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+          TAG: ${{ needs.bump.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             # A published Release Drafter draft already exists: replace its body
