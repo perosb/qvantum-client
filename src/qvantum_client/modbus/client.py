@@ -158,12 +158,20 @@ class QvantumModbusClient:
             raise TransportError(None, "Modbus writing is disabled")
 
     async def close(self) -> None:
-        """Drop the device wrapper. Does not close the injected TCP unit."""
+        """Drop the device wrapper. Does not close the injected TCP unit.
+
+        If a close() is cancelled while waiting for an in-flight operation
+        the flag is reset so a later close() can finish the cleanup.
+        """
         if self._closed:
             return
         self._closed = True
-        async with self._lock:
-            self._device = None
+        try:
+            async with self._lock:
+                self._device = None
+        except asyncio.CancelledError:
+            self._closed = False
+            raise
 
     async def _run(
         self,

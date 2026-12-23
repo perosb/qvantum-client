@@ -257,3 +257,36 @@ async def test_get_metrics_after_close_raises():
     await client.close()
     with pytest.raises(TransportError, match="Modbus client is closed"):
         await client.get_metrics("dev1", ["bt1"])
+
+
+@pytest.mark.asyncio
+async def test_cancelled_close_can_be_retried():
+    """A close cancelled while waiting for the lock leaves the client open for a retry."""
+    _connection, client = _client()
+    await client._lock.acquire()
+    closer = None
+    try:
+        closer = asyncio.create_task(client.close())
+        for _ in range(20):
+            if client._closed:
+                break
+            await asyncio.sleep(0)
+        assert client._closed is True
+
+        closer.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await closer
+        assert client._closed is False
+        assert client.device is not None
+    finally:
+        client._lock.release()
+        if closer is not None and not closer.done():
+            closer.cancel()
+            try:
+                await closer
+            except (asyncio.CancelledError, Exception):
+                pass
+
+    await client.close()
+    assert client._closed is True
+    assert client.device is None
