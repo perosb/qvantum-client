@@ -196,7 +196,7 @@ class QvantumModbusClient:
             except ModbusError as err:
                 _LOGGER.error("Modbus error %s: %s", error_label, err)
                 raise TransportError(None, f"{failure_prefix}: {err}") from err
-            except (TransportError, ValueError, IdentityProbeError):
+            except (TransportError, ValueError):
                 raise
             except Exception as err:
                 _LOGGER.error(

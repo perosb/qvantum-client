@@ -108,3 +108,25 @@ def test_result_applied_ignores_non_dict_bodies():
     assert result_applied([]) is False  # type: ignore[arg-type]
     assert result_applied(["status"]) is False  # type: ignore[arg-type]
     assert result_applied("APPLIED") is False  # type: ignore[arg-type]
+
+
+def test_root_exports_qvantum_error():
+    from qvantum_client.exceptions import QvantumError
+
+    assert qvantum_client.QvantumError is QvantumError
+    assert "QvantumError" in qvantum_client.__all__
+
+
+def test_identity_probe_error_is_a_transport_error():
+    from qvantum_client.exceptions import QvantumError
+    from qvantum_client.modbus import IdentityProbeError
+
+    assert issubclass(IdentityProbeError, TransportError)
+    assert issubclass(IdentityProbeError, QvantumError)
+
+    err = IdentityProbeError("custom serial error")
+    assert err.status is None
+    assert err.message == "custom serial error"
+    assert str(err) == "custom serial error"
+    assert isinstance(IdentityProbeError(), QvantumError)
+    assert str(IdentityProbeError()) == "Heat pump did not return a serial number"
