@@ -909,3 +909,73 @@ async def test_get_metrics_keeps_infinite_fan0_10v(mock_session):
     result = await client.get_metrics("dev1", ["fan0_10v", "bt1"])
     assert result["metrics"]["fan0_10v"] == float("inf")
     assert result["metrics"]["bt1"] == 20.5
+
+
+@pytest.mark.asyncio
+async def test_authenticate_200_without_id_token_raises_auth_error(mock_session):
+    """A 200 response without idToken must never report a successful sign-in."""
+    cm, _ = mock_session.make_cm_response(status=200, json_data={})
+    mock_session.post.return_value = cm
+    client = QvantumCloudClient(
+        "test@example.com", "password", "test-agent", session=mock_session
+    )
+
+    with pytest.raises(AuthError, match="idToken"):
+        await client.authenticate()
+    assert client._token is None
+    assert client._token_expiry is None
+
+
+@pytest.mark.asyncio
+async def test_authenticate_200_non_object_body_raises_transport_error(mock_session):
+    cm, _ = mock_session.make_cm_response(status=200, json_data=["not", "an", "object"])
+    mock_session.post.return_value = cm
+    client = QvantumCloudClient(
+        "test@example.com", "password", "test-agent", session=mock_session
+    )
+
+    with pytest.raises(TransportError):
+        await client.authenticate()
+
+
+@pytest.mark.parametrize("expires_in", [None, "not-a-number"])
+@pytest.mark.asyncio
+async def test_authenticate_invalid_expires_in_uses_default_expiry(mock_session, expires_in):
+    cm, _ = mock_session.make_cm_response(
+        status=200,
+        json_data={"idToken": "tok", "refreshToken": "ref", "expiresIn": expires_in},
+    )
+    mock_session.post.return_value = cm
+    client = QvantumCloudClient(
+        "test@example.com", "password", "test-agent", session=mock_session
+    )
+
+    before = time.monotonic()
+    assert await client.authenticate() is True
+    after = time.monotonic()
+
+    expected_low = before + 3540 - 60
+    expected_high = after + 3540 - 60
+    assert client._token == "tok"
+    assert expected_low <= client._token_expiry <= expected_high
+    assert client._token_is_valid() is True
+
+
+@pytest.mark.asyncio
+async def test_refresh_invalid_expires_in_uses_default_expiry(mock_session):
+    cm, _ = mock_session.make_cm_response(
+        status=200,
+        json_data={"access_token": "at", "refresh_token": "rt2", "expires_in": None},
+    )
+    mock_session.post.return_value = cm
+    client = QvantumCloudClient(
+        "test@example.com", "password", "test-agent", session=mock_session
+    )
+    client._refreshtoken = "rt"
+
+    before = time.monotonic()
+    await client._refresh_authentication_token()
+    after = time.monotonic()
+
+    assert client._token == "at"
+    assert before + 3540 - 60 <= client._token_expiry <= after + 3540 - 60
