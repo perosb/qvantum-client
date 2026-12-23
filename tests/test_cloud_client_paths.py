@@ -739,3 +739,76 @@ async def test_data_requests_propagate_cancellation(mock_session):
         await client.get_settings("dev1")
 
     assert client._inflight_requests == 0
+
+
+# --- Non-object JSON bodies ---------------------------------------------------
+
+
+@pytest.mark.parametrize("body", [[], ["busy"], "plain text", 42, None])
+@pytest.mark.parametrize(
+    "call", ["metrics", "settings", "metadata", "devices", "access", "code", "write"]
+)
+@pytest.mark.asyncio
+async def test_non_object_json_bodies_raise_transport_error(mock_session, body, call):
+    """A 200/ok body that is valid JSON but not an object raises TransportError, never AttributeError."""
+    client = _client(mock_session)
+    cm, resp = _ok(mock_session, status=200, json_data={})
+    resp.json = AsyncMock(return_value=body)
+
+    with pytest.raises(TransportError, match="expected an object"):
+        if call == "metrics":
+            await client.get_metrics("dev1", ["bt1"])
+        elif call == "settings":
+            await client.get_settings("dev1")
+        elif call == "metadata":
+            await client.get_device_metadata("dev1")
+        elif call == "devices":
+            await client.get_devices()
+        elif call == "access":
+            await client.get_access_level("dev1")
+        elif call == "code":
+            await client._generate_code("dev1")
+        else:
+            await client.update_setting("dev1", "some_setting", 1)
+
+
+@pytest.mark.asyncio
+async def test_get_settings_keeps_previous_cache_after_non_object_body(mock_session):
+    client = _client(mock_session)
+    _ok(mock_session, status=200, json_data={"settings": [{"name": "a", "value": 1}]})
+    assert await client.get_settings("dev1") == {"settings": [{"name": "a", "value": 1}]}
+
+    cm, resp = _ok(mock_session, status=200, json_data={})
+    resp.json = AsyncMock(return_value=[])
+    with pytest.raises(TransportError):
+        await client.get_settings("dev1")
+    assert client._settings_data == {"settings": [{"name": "a", "value": 1}]}
+
+
+@pytest.mark.asyncio
+async def test_get_devices_empty_object_still_returns_none(mock_session):
+    client = _client(mock_session)
+    _ok(mock_session, status=200, json_data={})
+    assert await client.get_devices() is None
+
+
+@pytest.mark.asyncio
+async def test_get_metrics_non_dict_values_keeps_cache(mock_session):
+    client = _client(mock_session)
+    _ok(mock_session, status=200, json_data={"values": {"bt1": 2.5}})
+    assert (await client.get_metrics("dev1", ["bt1"]))["metrics"]["bt1"] == 2.5
+
+    _ok(mock_session, status=200, json_data={"values": ["not", "a", "dict"]})
+    result = await client.get_metrics("dev1", None)
+    assert result["metrics"]["bt1"] == 2.5
+
+
+@pytest.mark.asyncio
+async def test_firebase_error_message_still_reads_non_object_body(mock_session):
+    """The 400 error parser intentionally inspects non-object bodies without raising."""
+    client = _client(mock_session, authed=False)
+    cm, resp = _ok(mock_session, status=400, json_data={})
+    resp.json = AsyncMock(return_value=["busy"])
+    mock_session.post.return_value = cm
+    with pytest.raises(AuthError):
+        await client.authenticate()
