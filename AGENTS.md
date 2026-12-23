@@ -7,8 +7,9 @@ backwards-compatible 0.x releases in mind when changing public APIs.
 
 ## Workflow
 
-- **Never push to `main`.** Create a feature branch from the latest `main`, commit
-  conventionally (`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:`),
+- **Never push to `main`** — the only exception is the `release` job's
+  generated `docs/releases/` commit over the deploy key. Create a feature
+  branch from the latest `main`, commit conventionally (`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:`),
   push the branch and open a pull request. The `main review` ruleset allows only
   squash merges and blocks a pull request until every review thread is resolved.
 - PR labels come from the title via the `PR title` / `PR labels` workflows
@@ -92,10 +93,10 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   when the key is absent or the API fails. It replaces a published draft's body
   (or creates the release after a manual tag push; a PyPI-exists check skips
   re-uploading that second event).
-  The notes are pushed to `release-notes/<tag>` and a PR is opened (never a
-  direct push to `main`); merge that docs PR after the release. The link in
-  the release body points at `docs/releases/<tag>.md` and resolves once that
-  PR is merged.
+  The generated notes are committed directly on `main` over the SSH deploy
+  key (`RELEASE_DEPLOY_KEY`) so the link in the release body resolves
+  immediately; this generated docs commit is the only direct push to `main`
+  (rebased on `origin/main` before the push; no PR, no checks to dispatch).
 - The version tag is plain `v<version>` (the initial `lib-v0.1.2` tag predates
   dropping the `lib-` prefix); 0.1.0/0.1.1 were published from the integration
   repository.
