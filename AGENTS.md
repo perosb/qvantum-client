@@ -14,6 +14,12 @@ backwards-compatible 0.x releases in mind when changing public APIs.
   conventionally (`feat:` / `fix:` / `refactor:` / `test:` / `docs:` / `chore:`),
   push the branch and open a pull request. The `main review` ruleset allows only
   squash merges and blocks a pull request until every review thread is resolved.
+  Locally, `.githooks/pre-commit` (committed, so every clone can point
+  `core.hooksPath` at it: `git config core.hooksPath .githooks`) refuses a commit
+  on `main`/`master` — the automated release commits run in CI without the hook,
+  and mirroring one locally bypasses it with `QV_ALLOW_MAIN_COMMIT=1`. It is a
+  local backstop, not a gate: branch-first still applies to the first edit, and
+  the hook only proves the *commit* landed on a branch.
 - PR labels come from the title via the `PR title` / `PR labels` workflows
   (`feat…` → `enhancement`, `fix…` → `bug`, everything else including a `ci`
   scope → `chore`); they group the `Release Drafter` **Next release** draft
